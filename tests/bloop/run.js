@@ -150,17 +150,18 @@ const post = (room, body) => call('POST', room, body);
   ok('nineteen layers offered', (await p3.locator('[data-layer]').count()) === 19);
   ok('the six shows step aside but colours and sliders stay', !(await p3.isVisible('[data-look="lava"]')) && (await p3.isVisible('#pal-sunset')) && (await p3.isVisible('#k-bloop')) && (await p3.isVisible('#k-hue')));
   // Your pictures: eleven pictures served beside the page, moved live; one can be picked, or all taken in turn
-  ok('twelve picture buttons (all in turn + eleven pictures)', (await p3.locator('[data-pic]').count()) === 12 && (await p3.getAttribute('#pic-auto', 'aria-pressed')) === 'true');
+  ok('ten picture buttons (all in turn + nine pictures)', (await p3.locator('[data-pic]').count()) === 10 && (await p3.getAttribute('#pic-auto', 'aria-pressed')) === 'true');
   await p3.waitForFunction(() => window.__bloop.pic === 'liquid', null, { timeout: 8000 }).catch(() => {});
   ok('the first picture loads and shows', (await p3.evaluate(() => window.__bloop.pic)) === 'liquid');
   await p3.click('#pic-mandala');
   await p3.waitForFunction(() => window.__bloop.pic === 'mandala', null, { timeout: 12000 }).catch(() => {});
   ok('picking a picture melts over to it', (await p3.evaluate(() => window.__bloop.pic + '/' + window.__bloop.picWant)) === 'mandala/mandala' && (await p3.getAttribute('#pic-mandala', 'aria-pressed')) === 'true');
-  for (const k of ['liquid', 'cells', 'mandala', 'peaks', 'projections', 'dancers', 'meadow', 'poster', 'cosmic', 'tunnel', 'tv']) {
+  for (const k of ['liquid', 'cells', 'mandala', 'peaks', 'projections', 'poster', 'cosmic', 'tunnel', 'tv']) {
     const r = await p3.request.get(base + '/bloop/pics/' + k + '.jpg');
     ok(`picture ${k} is served`, r.status() === 200 && /image\/jpeg/.test(r.headers()['content-type'] || '') && (await r.body()).length > 50000);
   }
   await p3.click('#pic-auto');
+  for (const gone of ['dancers', 'meadow']) ok(`picture ${gone} is no longer offered or served`, (await p3.locator('#pic-' + gone).count()) === 0 && (await p3.request.get(base + '/bloop/pics/' + gone + '.jpg')).status() === 404);
   await p3.click('#layers-clear');
   for (const key of await p3.evaluate(() => Array.from(document.querySelectorAll('[data-layer]')).map(b => b.getAttribute('data-layer')))) {
     await p3.click('#layer-' + key); await p3.waitForTimeout(250);
@@ -183,6 +184,29 @@ const post = (room, body) => call('POST', room, body);
   ok('Doors controls do not overflow sideways', await p3.evaluate(() => { const s = document.getElementById('sheet'); return s.scrollWidth <= s.clientWidth; }));
   await p3.click('#doors'); await p3.waitForTimeout(400);
   ok('closing Doors brings the six shows back', (await p3.evaluate(() => window.__bloop.doors)) === false && (await p3.isVisible('[data-look="lava"]')) && !(await p3.isVisible('#doors-panel')) && (await p3.evaluate(() => window.__bloop.glOK)));
+  // ---- Full screen: a button and the F key
+  ok('Full screen button is offered', (await p3.isVisible('#fs')) && (await p3.textContent('#fs')) === 'Full screen');
+  await p3.click('#fs'); await p3.waitForFunction(() => window.__bloop.fullscreen === true, null, { timeout: 5000 }).catch(() => {});
+  ok('the button goes full screen and hides the controls', (await p3.evaluate(() => !!document.fullscreenElement && document.body.classList.contains('hidden-ui'))) === true);
+  await p3.keyboard.press('f'); await p3.waitForFunction(() => window.__bloop.fullscreen === false, null, { timeout: 5000 }).catch(() => {});
+  ok('F leaves full screen', (await p3.evaluate(() => !document.fullscreenElement)) === true);
+  await p3.keyboard.press('f'); await p3.waitForFunction(() => window.__bloop.fullscreen === true, null, { timeout: 5000 }).catch(() => {});
+  ok('F goes full screen again', (await p3.evaluate(() => !!document.fullscreenElement)) === true);
+  await p3.evaluate(() => document.exitFullscreen()); await p3.waitForTimeout(400);
+  await p3.evaluate(() => document.body.classList.remove('hidden-ui'));
+  // the iPhone route: no page full screen there, so the show is fed into a video and the video goes full screen.
+  // #fsvideo forces that route here so the feed can be checked.
+  const p5 = await b.newPage({ viewport: { width: 844, height: 390 } });
+  p5.on('pageerror', x => errors.push(String(x)));
+  await p5.goto(base + '/bloop/#fsvideo'); await p5.waitForTimeout(700);
+  ok('video route is chosen when the page cannot go full screen', (await p5.evaluate(() => window.__bloop.fsMode)) === 'video' && (await p5.isVisible('#fs')));
+  await p5.click('#fs');
+  await p5.waitForFunction(() => window.__bloop.fsVideo && window.__bloop.fsVideo.videoWidth > 0, null, { timeout: 8000 }).catch(() => {});
+  const feed = await p5.evaluate(() => { const v = window.__bloop.fsVideo; return v ? { w: v.videoWidth, h: v.videoHeight, paused: v.paused, cw: document.getElementById('show').width } : null; });
+  ok('the show is feeding the video at the picture size', !!feed && feed.w === feed.cw && feed.h > 0 && feed.paused === false, JSON.stringify(feed));
+  const t1 = await p5.evaluate(() => window.__bloop.fsVideo ? window.__bloop.fsVideo.currentTime : -1); await p5.waitForTimeout(1200);
+  ok('the video keeps moving', t1 >= 0 && (await p5.evaluate(() => window.__bloop.fsVideo.currentTime)) > t1 + 0.5);
+  await p5.close();
   ok('controls do not overflow sideways in landscape', await p3.evaluate(() => { const s = document.getElementById('sheet'); return s.scrollWidth <= s.clientWidth; }));
   // ---- Home Screen: full-screen tags, and the room travels in the address because the icon gets its own storage
   ok('page asks to run full-screen from the Home Screen', (await p3.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content')) === 'yes');

@@ -40,6 +40,8 @@ body {
   touch-action: manipulation;
 }
 #show { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--ink); }
+body.hidden-ui #show { cursor: none; }
+.hide[hidden] { display: none; }
 
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0;
@@ -273,7 +275,8 @@ body.hidden-ui.hint .wake { opacity: 1; }
   </div>
 
   <div class="foot">
-    <p class="tip">Turn the phone sideways to fill the TV.</p>
+    <p class="tip">Turn the phone sideways, then tap Full screen.</p>
+    <button class="hide" id="fs" type="button" hidden>Full screen</button>
     <button class="hide" id="hide" type="button">Hide controls</button>
   </div>
 </section>
@@ -1171,7 +1174,7 @@ body.hidden-ui.hint .wake { opacity: 1; }
   // frame, so nothing is a loop. The picture flows like liquid, breathes with the bass, and melts into the next one.
   // Each entry: file name, label, and how much liquid flow it takes (scenes get less so they stay readable).
   var PICS = [['liquid', 'Liquid light', 1], ['cells', 'Oil cells', 1], ['mandala', 'Mandala', 0.8], ['peaks', 'Neon peaks', 0.45], ['projections', 'Projections', 1],
-              ['dancers', 'Dancers', 0.3], ['meadow', 'Dream meadow', 0.3], ['poster', 'Pop poster', 0.45], ['cosmic', 'Cosmic rings', 0.9], ['tunnel', 'Light tunnel', 0.6], ['tv', 'Bent TV', 1]];
+              ['poster', 'Pop poster', 0.45], ['cosmic', 'Cosmic rings', 0.9], ['tunnel', 'Light tunnel', 0.6], ['tv', 'Bent TV', 1]];
   var PIC_KEYS = PICS.map(function (q) { return q[0]; }), picTex = [], picA = 0, picB = 1, picMix = 0, picHold = 0;
   var picBase = (function () { var q = location.pathname; if (!/\/$/.test(q)) q = /\.[a-z0-9]+$/i.test(q) ? q.replace(/[^/]*$/, '') : q + '/'; return location.origin + q + 'pics/'; })();
   if (S.pic !== 'auto' && PIC_KEYS.indexOf(S.pic) < 0) S.pic = 'auto';
@@ -1482,7 +1485,8 @@ body.hidden-ui.hint .wake { opacity: 1; }
   });
   syncDoors();
 
-  var capPx = 1280, fpsN = 0, fpsT = 0, fpsBad = false;   // drops the picture size if the phone can't keep up
+  // Phones draw at up to 1280 across; a computer with a mouse gets up to 1920 so a big screen stays sharp. Either drops if it can't keep up.
+  var capPx = (window.matchMedia && matchMedia('(pointer: fine)').matches) ? 1920 : 1280, fpsN = 0, fpsT = 0, fpsBad = false;
   function resize() {
     var w = canvas.clientWidth, h = canvas.clientHeight;
     var dpr = window.devicePixelRatio || 1;
@@ -1829,6 +1833,53 @@ body.hidden-ui.hint .wake { opacity: 1; }
   $('sheet').addEventListener('pointerdown', poke);
   $('sheet').addEventListener('scroll', poke);
   $('hide').addEventListener('click', function () { showUI(false); });
+  // Full screen. Computers and Android can put the page itself full screen. An iPhone cannot, in any browser, but it can
+  // put a video full screen, so there the light show is fed into a video as it is drawn and the video goes full screen.
+  var fsRoot = document.documentElement, fsBtn = $('fs'), fsVid = null, fsVidOn = false;
+  var fsAsk = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen, fsLeave = document.exitFullscreen || document.webkitExitFullscreen;
+  var fsPage = !!(fsAsk && fsLeave && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) && !/fsvideo/.test(location.hash);
+  var fsProbe = document.createElement('video'), fsVidEnter = fsProbe.webkitEnterFullscreen || fsProbe.requestFullscreen;
+  var fsVideoOK = !fsPage && !!canvas.captureStream && typeof fsVidEnter === 'function';
+  function fsOn() { return fsVidOn || !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function fsSync() {
+    fsBtn.textContent = fsOn() ? 'Leave full screen' : 'Full screen';
+    window.__bloop.fullscreen = fsOn();
+    if (fsOn()) showUI(false);
+  }
+  function fsVideoGo() {
+    if (!fsVid) {
+      fsVid = document.createElement('video');
+      fsVid.muted = true; fsVid.setAttribute('playsinline', ''); fsVid.setAttribute('aria-hidden', 'true');
+      fsVid.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;';
+      document.body.appendChild(fsVid);
+      fsVid.srcObject = canvas.captureStream(30);
+      fsVid.addEventListener('webkitbeginfullscreen', function () { fsVidOn = true; fsSync(); });
+      fsVid.addEventListener('webkitendfullscreen', function () { fsVidOn = false; fsVid.pause(); fsSync(); });
+      window.__bloop.fsVideo = fsVid;
+    }
+    var p = fsVid.play(); if (p && p.catch) p.catch(function () {});
+    var enter = function () { try { var r = fsVidEnter.call(fsVid); if (r && r.catch) r.catch(function () {}); return true; } catch (e) { return false; } };
+    if (enter()) return;
+    // the video was not ready on the first tap: go as soon as it is, and if the phone refuses by then, a second tap will work
+    problem = 'Getting full screen ready. If nothing happens, tap Full screen once more.'; refreshStatus();
+    fsVid.addEventListener('loadedmetadata', function once() { fsVid.removeEventListener('loadedmetadata', once); if (enter()) { problem = ''; refreshStatus(); } });
+  }
+  function fsToggle() {
+    try {
+      if (fsVideoOK) { fsVideoGo(); return; }
+      var r = fsOn() ? fsLeave.call(document) : fsAsk.call(fsRoot);
+      if (r && r.catch) r.catch(function () {});
+    } catch (e) {}
+  }
+  window.__bloop.fsMode = fsPage ? 'page' : (fsVideoOK ? 'video' : 'none');
+  if (fsPage || fsVideoOK) {
+    fsBtn.hidden = false;
+    fsBtn.addEventListener('click', fsToggle);
+    document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) { e.preventDefault(); fsToggle(); }
+    });
+  }
   canvas.addEventListener('click', function () { showUI(document.body.classList.contains('hidden-ui')); });
 
   refreshButtons(); refreshStatus();
