@@ -44,6 +44,18 @@
   status = 200
   force = true
 
+# Fragnet, the CPM scheduler (P6-style), is built from the schedule-engine repo and
+# deployed as its own Netlify project. Proxied under /tools/scheduler/ so it sits on
+# this origin with the other Controls & AI tools. Its build uses relative asset paths
+# (vite base './'), so it works in this subfolder; links to it must keep the trailing
+# slash, because on the bare path "./assets/..." would resolve against /tools/. There is
+# no bare-to-slash redirect for the same loop reason as ObstacleBoy above.
+[[redirects]]
+  from = "/tools/scheduler/*"
+  to = "https://fragnet-scheduler.netlify.app/:splat"
+  status = 200
+  force = true
+
 # Lightwalker is a Unity WebGL build served statically from public/games/lightwalker/. Its payload is Brotli-compressed
 # with Unity's ".unityweb" naming (decompression fallback on), the same as ObstacleBoy's build: sending
 # Content-Encoding: br lets the browser decompress natively instead of the loader's slower JS fallback. Unlike

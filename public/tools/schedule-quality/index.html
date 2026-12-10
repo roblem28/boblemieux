@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schedule Quality | Bob LeMieux</title>
+<meta name="robots" content="index,follow">
+<meta name="description" content="DCMA 14-point assessment, a weighted quality score by WBS or activity code, update-to-update comparison, but-for delay analysis and a recovery finder for Primavera P6 .xer files. Runs entirely in your browser: the files are never uploaded.">
+<style>
+  :root { --bg:#f6f7f9; --fg:#1d232b; --muted:#5d6875; --card:#fff; --line:#d9dee4;
+          --accent:#1f6feb; --bad:#b42318; --badbg:#fdecea; --ok:#1a7f37; --na:#6e7781; --warn:#b7791f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1318; --fg:#e6e9ed; --muted:#9aa4af; --card:#161b22; --line:#2d333b;
+            --accent:#4c8dff; --bad:#ff7b72; --badbg:#3a1d1d; --ok:#3fb950; --na:#8b949e; --warn:#d29922; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--fg); }
+  [hidden] { display: none !important; }
+  .narr { max-width: 980px; margin: 0 0 18px; }
+  .narr p { margin: 0 0 10px; line-height: 1.5; }
+  .narr ul { margin: -4px 0 10px; padding-left: 22px; }
+  .narr li { margin: 0 0 4px; }
+  main { max-width: 1500px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: var(--muted); }
+  #drop, #drop2 { border: 2px dashed var(--line); border-radius: 10px; background: var(--card);
+                  text-align: center; cursor: pointer; }
+  #drop { padding: 32px 16px; } #drop2 { padding: 14px 16px; margin-top: 10px; }
+  #drop.over, #drop2.over { border-color: var(--accent); }
+  #drop strong { display:block; font-size: 15px; margin-bottom: 4px; }
+  #file-name, #file2-name, #meta, .hint { color: var(--muted); }
+  #warnings { color: var(--bad); margin: 4px 0; }
+  select, input[type=text] { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line);
+           background: var(--card); color: var(--fg); }
+  .bar { display: inline-block; width: 120px; height: 10px; border-radius: 5px; background: var(--line);
+         vertical-align: middle; margin-right: 8px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--ok); }
+  .bar.mid > span { background: var(--warn); } .bar.low > span { background: var(--bad); }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin: 16px 0; }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line);
+           background: var(--card); color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { min-height: 20px; color: var(--muted); }
+  #error { display:none; margin: 8px 0; padding: 10px 12px; border-radius: 6px;
+           background: var(--badbg); color: var(--bad); }
+  h2 { font-size: 16px; margin: 24px 0 8px; }
+  .hint { margin: 0 0 8px; }
+  .scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+  td.wrap { white-space: normal; min-width: 180px; }
+  th { background: var(--card); font-weight: 600; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--accent); }
+  th .arrow { display: inline-block; min-width: 1.6em; color: var(--accent); font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .PASS { color: var(--ok); font-weight: 600; } .FAIL { color: var(--bad); font-weight: 600; }
+  .NA { color: var(--na); }
+  tr.pick { cursor: pointer; } tr.pick:hover td { background: rgba(127,127,127,.12); }
+  tr.sel td { background: rgba(31,111,235,.16); }
+  tr.grp td { background: rgba(127,127,127,.10); font-weight: 600; cursor: pointer; }
+  tr.grp.l2 td { background: rgba(127,127,127,.05); }
+  tr.filters th { padding: 4px 6px; font-weight: 400; }
+  tr.filters input[type=text] { width: 100%; min-width: 70px; padding: 3px 5px; }
+  details.menu input[type=checkbox] { width: auto; min-width: 0; margin: 0 6px 0 0; vertical-align: middle; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+  .tools button { padding: 4px 10px; }
+  .tools label { color: var(--muted); }
+  .tools .count { margin-left: auto; color: var(--muted); }
+  details.menu { position: relative; display: inline-block; }
+  details.menu > summary { list-style: none; cursor: pointer; padding: 4px 10px; border: 1px solid var(--line);
+                           border-radius: 6px; background: var(--card); white-space: nowrap; }
+  details.menu > summary::-webkit-details-marker { display: none; }
+  details.menu[open] > summary { border-color: var(--accent); }
+  details.menu > div { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; min-width: 190px; max-height: 320px;
+                       overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+                       padding: 6px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.18); font-weight: 400; }
+  details.menu label { display: block; padding: 3px 0; white-space: nowrap; color: var(--fg); cursor: pointer; text-align: left; }
+  details.menu .links { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 4px; }
+  details.menu .links button { padding: 1px 8px; margin-right: 4px; }
+  tr.filters details.menu > summary { padding: 2px 8px; }
+  tr.filters details.menu.on > summary { border-color: var(--accent); color: var(--accent); }
+
+  #pyload { margin: -8px 0 12px; color: var(--muted); }
+  #pyload.ok { color: var(--ok); } #pyload.bad { color: var(--bad); }
+  p.sample { margin: 0 0 16px; color: var(--muted); }
+  p.sample button { margin-right: 8px; }
+  .back { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; }
+  #typed, #raw { display: none !important; }
+</style>
+<script src="/tools/p6-shared/shim.js"></script>
+</head>
+<body>
+<main>
+  <a class="back" href="/controls-ai/">&larr; Controls &amp; AI</a>
+  <h1>Schedule Quality</h1>
+  <p class="sub">DCMA 14-point assessment, a weighted quality score by WBS or activity code, update-to-update comparison, but-for delay analysis and a recovery finder for Primavera P6 .xer files. Runs entirely in your browser: the files are never uploaded.</p>
+
+  <div id="drop" tabindex="0" role="button" aria-label="Choose or drop a P6 file">
+    <strong>Current schedule: drop a .xer or .xml file here</strong>
+    <span id="file-name">or click to choose</span>
+    <input id="file" type="file" accept=".xer,.xml" hidden>
+  </div>
+
+  <div id="drop2" tabindex="0" role="button" aria-label="Choose or drop a baseline or previous update">
+    <strong>Baseline or previous update (optional)</strong>
+    <span id="file2-name">drop a second .xer here for Compare and But-for, and for DCMA points 8, 11 and 14</span>
+    <input id="file2" type="file" accept=".xer" hidden>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="typed" disabled>Download typed workbook</button>
+    <button id="raw" disabled>Download raw workbook</button>
+    <button id="dq" disabled>Run DQ</button>
+    <button id="dcma" disabled>Run DCMA 14</button>
+    <button id="score" disabled>Quality score</button>
+    <button id="settings" disabled>Schedule settings</button>
+    <button id="compare" disabled>Compare</button>
+    <button id="comparex" disabled>Download compare workbook</button>
+    <input id="target" type="text" placeholder="But-for activity ID (optional)" title="Measure this activity's finish instead of the project finish, e.g. an MC milestone" size="22" maxlength="100">
+    <button id="butfor" disabled>But-for</button>
+    <button id="butforx" disabled>Download but-for workbook</button>
+    <input id="rtarget" type="text" placeholder="Recover activity ID (optional)" title="Activity with a finish constraint to bring back; empty = the project must-finish date" size="22" maxlength="100">
+    <input id="rfixed" type="text" placeholder="Fixed IDs (optional)" title="Activity IDs to treat as vendor-driven (no cut or ladder), on top of the procurement keywords; separate with commas or spaces" size="22" maxlength="2000">
+    <button id="recover" disabled>Recover</button>
+  </div>
+  <div id="status" aria-live="polite"></div>
+  <div id="error" role="alert"></div>
+
+  <section id="out" hidden>
+    <h2 id="out-title"></h2>
+    <p id="meta"></p>
+    <p id="warnings"></p>
+    <div id="p1"><div class="tools" id="p1-extra" hidden></div><div id="g1"></div></div>
+    <div id="p2"><h2 id="t2"></h2>
+      <div class="tools" id="p2-extra" hidden><label>Group by <select id="groupby"></select></label></div>
+      <div id="g2"></div></div>
+    <div id="p3"><h2 id="t3"></h2><p class="hint" id="h3"></p><div id="g3"></div></div>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const blank = (v) => v === null || v === undefined || v === "";
+
+  // ------------------------------------------------------------------ grid
+  // makeGrid(host, {name, columns, rows, compact, sort, onRow, rowId, exportName, onChange})
+  // column: {key, label, type: text|num|pct|date|bar|status, wrap, hidden, agg: min|max|sum}
+  const PAGE = 500;
+  function cmp(a, b, type) {
+    if (blank(a) && blank(b)) return 0;
+    if (blank(a)) return 1;
+    if (blank(b)) return -1;
+    if (type === "num" || type === "pct" || type === "bar") return a - b;
+    return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  }
+  function show(v, type) {
+    if (blank(v)) return "";
+    if (type === "pct") return `${(v * 100).toFixed(1)}%`;
+    return String(v);
+  }
+  function parseTest(text, type) {
+    const t = text.trim();
+    if (!t) return null;
+    if (type === "text" || type === "status") {
+      const neg = t.startsWith("!"), needle = (neg ? t.slice(1) : t).toLowerCase();
+      if (!needle) return null;
+      return (v) => (String(blank(v) ? "" : v).toLowerCase().includes(needle)) !== neg;
+    }
+    const numeric = type !== "date";
+    const val = (s) => (numeric ? parseFloat(s) : s.trim());
+    const get = (v) => (blank(v) ? null : type === "pct" ? v * 100 : v);
+    const ok = (x) => (numeric ? !Number.isNaN(x) : x !== "");
+    const range = t.split("..");
+    if (range.length === 2) {
+      const lo = val(range[0]), hi = val(range[1]);
+      if (!ok(lo) || !ok(hi)) return () => false;
+      return (v) => { const x = get(v); return x !== null && x >= lo && (numeric ? x <= hi : String(x).slice(0, hi.length) <= hi); };
+    }
+    const m = /^(<=|>=|<|>|=)?\s*(.+)$/.exec(t);
+    const op = m[1] || (numeric ? "=" : "~"), ref = val(m[2]);
+    if (!ok(ref)) return () => false;
+    return (v) => {
+      const x = get(v);
+      if (x === null) return false;
+      if (op === "~") return String(x).startsWith(ref);
+      const y = numeric ? x : String(x).slice(0, ref.length);
+      return op === "<" ? y < ref : op === ">" ? y > ref : op === "<=" ? y <= ref : op === ">=" ? y >= ref : y === ref;
+    };
+  }
+  function closeMenus(except) {
+    for (const d of document.querySelectorAll("details.menu[open]")) if (d !== except && !d.contains(except)) d.open = false;
+  }
+  document.addEventListener("click", (e) => closeMenus(e.target.closest ? e.target.closest("details.menu") : null));
+
+  function makeGrid(host, opt) {
+    const cols = opt.columns, byKey = Object.fromEntries(cols.map((c) => [c.key, c]));
+    for (const c of cols) c.type = c.type || "text";
+    const rows = opt.rows;
+    const st = { sort: (opt.sort || []).slice(), filters: {}, enums: {}, search: "", group: [], hidden: new Set(cols.filter((c) => c.hidden).map((c) => c.key)), collapsed: new Set(), page: 0, selected: null };
+    // tick-list columns: few distinct values
+    const distinct = {};
+    for (const c of cols) {
+      if (c.type !== "text" && c.type !== "status") continue;
+      const set = new Set(rows.map((r) => (blank(r[c.key]) ? "" : String(r[c.key]))));
+      if (set.size <= 15 && rows.length > set.size) distinct[c.key] = [...set].sort((a, b) => cmp(a, b, "text"));
+    }
+    const groupable = cols.filter((c) => distinct[c.key] || c.groupable);
+    const storeKey = `p6grid.${opt.name}`;
+    const loadViews = () => { try { return JSON.parse(localStorage.getItem(storeKey) || "{}") || {}; } catch (_) { return {}; } };
+    const saveViews = (v) => { try { localStorage.setItem(storeKey, JSON.stringify(v)); return true; } catch (_) { return false; } };
+
+    host.textContent = "";
+    const tools = el("div", "tools"), scroll = el("div", "scroll"), table = el("table");
+    const thead = el("thead"), tbody = el("tbody");
+    table.append(thead, tbody); scroll.append(table);
+    if (!opt.compact) host.append(tools);
+    host.append(scroll);
+    const count = el("span", "count"), pager = el("span");
+
+    function visible() { return cols.filter((c) => !st.hidden.has(c.key)); }
+    function filtered() {
+      const tests = [];
+      for (const [k, text] of Object.entries(st.filters)) { const f = byKey[k] && parseTest(text, byKey[k].type); if (f) tests.push((r) => f(r[k])); }
+      for (const [k, set] of Object.entries(st.enums)) if (set) tests.push((r) => set.has(blank(r[k]) ? "" : String(r[k])));
+      const q = st.search.trim().toLowerCase();
+      if (q) tests.push((r) => cols.some((c) => show(r[c.key], c.type).toLowerCase().includes(q)));
+      const out = rows.filter((r) => tests.every((t) => t(r)));
+      const order = [...st.group.map((k) => ({ key: k, dir: 1 })), ...st.sort];
+      if (order.length) {
+        out.sort((a, b) => { for (const s of order) { const c = byKey[s.key]; if (!c) continue; const d = cmp(a[s.key], b[s.key], c.type) * s.dir; if (d) return d; } return 0; });
+      }
+      return out;
+    }
+    function state() { return { sort: st.sort, filters: st.filters, enums: Object.fromEntries(Object.entries(st.enums).filter(([, v]) => v).map(([k, v]) => [k, [...v]])), search: st.search, group: st.group, hidden: [...st.hidden] }; }
+    function apply(s) {
+      st.sort = (s.sort || []).filter((x) => byKey[x.key]); st.filters = { ...(s.filters || {}) };
+      st.enums = Object.fromEntries(Object.entries(s.enums || {}).map(([k, v]) => [k, new Set(v)]));
+      st.search = s.search || ""; st.group = (s.group || []).filter((k) => byKey[k]); st.hidden = new Set(s.hidden || []);
+      st.page = 0; st.collapsed.clear(); build();
+    }
+    function changed() { st.page = 0; body(); if (opt.onChange) opt.onChange(api); }
+
+    function head() {
+      thead.textContent = "";
+      const tr = el("tr");
+      for (const c of visible()) {
+        const th = el("th", "sortable" + (c.type === "num" || c.type === "pct" ? " num" : ""));
+        th.append(document.createTextNode(c.label));
+        const i = st.sort.findIndex((s) => s.key === c.key);
+        th.append(el("span", "arrow", i < 0 ? "" : ` ${st.sort[i].dir > 0 ? "▲" : "▼"}${st.sort.length > 1 ? i + 1 : ""}`));
+        th.title = "Click to sort; Shift-click to add a second sort";
+        th.tabIndex = 0;
+        const go = (e) => {
+          const cur = st.sort.find((s) => s.key === c.key);
+          if (e.shiftKey) { if (cur) cur.dir = -cur.dir; else st.sort.push({ key: c.key, dir: 1 }); }
+          else st.sort = cur && st.sort.length === 1 ? (cur.dir > 0 ? [{ key: c.key, dir: -1 }] : []) : [{ key: c.key, dir: 1 }];
+          head(); changed();
+        };
+        th.addEventListener("click", go);
+        th.addEventListener("keydown", (e) => { if (e.key === "Enter") go(e); });
+        tr.append(th);
+      }
+      thead.append(tr);
+      if (opt.compact) return;
+      const fr = el("tr", "filters");
+      for (const c of visible()) {
+        const th = el("th");
+        if (distinct[c.key]) th.append(tick(c));
+        else if (c.type !== "bar") {
+          const inp = el("input"); inp.type = "text"; inp.value = st.filters[c.key] || "";
+          inp.placeholder = c.type === "num" || c.type === "pct" ? "e.g. <0, 5..10" : c.type === "date" ? "e.g. >2026-06" : "contains";
+          inp.setAttribute("aria-label", `Filter ${c.label}`);
+          inp.addEventListener("input", () => { if (inp.value) st.filters[c.key] = inp.value; else delete st.filters[c.key]; changed(); });
+          th.append(inp);
+        }
+        fr.append(th);
+      }
+      thead.append(fr);
+    }
+    function tick(c) {
+      const all = distinct[c.key], d = el("details", "menu"), sum = el("summary"), box = el("div");
+      const label = () => { const s = st.enums[c.key]; sum.textContent = s ? `${s.size} of ${all.length} ▾` : "All ▾"; d.classList.toggle("on", !!s); };
+      const links = el("div", "links"), a = el("button", "", "All"), n = el("button", "", "None");
+      links.append(a, n); box.append(links);
+      const boxes = all.map((v) => {
+        const lab = el("label"), cb = el("input"); cb.type = "checkbox";
+        cb.checked = !st.enums[c.key] || st.enums[c.key].has(v);
+        cb.addEventListener("change", () => { const s = new Set(boxes.filter((b) => b.cb.checked).map((b) => b.v)); st.enums[c.key] = s.size === all.length ? null : s; label(); changed(); });
+        lab.append(cb, document.createTextNode(` ${v === "" ? "(blank)" : v}`)); box.append(lab);
+        return { cb, v };
+      });
+      const setAll = (on) => { boxes.forEach((b) => { b.cb.checked = on; }); st.enums[c.key] = on ? null : new Set(); label(); changed(); };
+      a.addEventListener("click", (e) => { e.preventDefault(); setAll(true); });
+      n.addEventListener("click", (e) => { e.preventDefault(); setAll(false); });
+      label(); d.append(sum, box); return d;
+    }
+    function agg(c, list) {
+      const vals = list.map((r) => r[c.key]).filter((v) => !blank(v));
+      if (!vals.length) return "";
+      if (c.agg === "sum") return show(Math.round(vals.reduce((x, y) => x + y, 0) * 100) / 100, c.type);
+      const best = vals.reduce((x, y) => ((cmp(x, y, c.type) <= 0) === (c.agg === "min") ? x : y));
+      return `${c.agg} ${show(best, c.type)}`;
+    }
+    function cellFor(c, r) {
+      const v = r[c.key], td = el("td");
+      if (c.type === "bar") {
+        if (!blank(v)) { const b = el("span", "bar" + (v < 60 ? " low" : v < 85 ? " mid" : "")), f = el("span"); f.style.width = `${Math.max(0, Math.min(100, v))}%`; b.append(f); td.append(b, document.createTextNode(String(v))); }
+        return td;
+      }
+      td.textContent = show(v, c.type);
+      if (c.type === "num" || c.type === "pct") td.className = "num";
+      else if (c.type === "status") td.className = v === "PASS" || v === "FAIL" ? v : "NA";
+      else if (c.wrap) td.className = "wrap";
+      return td;
+    }
+    function body() {
+      const list = filtered(), vis = visible(), pages = Math.max(1, Math.ceil(list.length / PAGE));
+      st.page = Math.min(st.page, pages - 1);
+      tbody.textContent = "";
+      const groups = {};
+      if (st.group.length) for (const r of list) { let p = ""; st.group.forEach((k) => { p += `\u0001${blank(r[k]) ? "" : r[k]}`; (groups[p] = groups[p] || []).push(r); }); }
+      let last = [];
+      for (const r of list.slice(st.page * PAGE, (st.page + 1) * PAGE)) {
+        let path = "", hide = false;
+        st.group.forEach((k, lvl) => {
+          const v = blank(r[k]) ? "" : String(r[k]); path += `\u0001${v}`;
+          if (last[lvl] !== path) {
+            last = last.slice(0, lvl); last[lvl] = path;
+            if (!hide) {
+              const tr = el("tr", `grp l${lvl + 1}`), members = groups[path], p = path;
+              vis.forEach((c, i) => {
+                const td = el("td");
+                if (i === 0) { td.textContent = `${" ".repeat(lvl * 4)}${st.collapsed.has(p) ? "▸" : "▾"} ${byKey[k].label}: ${v === "" ? "(blank)" : v} (${members.length})`; }
+                else if (c.agg) { td.textContent = agg(c, members); if (c.type === "num" || c.type === "pct") td.className = "num"; }
+                tr.append(td);
+              });
+              tr.addEventListener("click", () => { if (st.collapsed.has(p)) st.collapsed.delete(p); else st.collapsed.add(p); body(); });
+              tbody.append(tr);
+            }
+          }
+          if (st.collapsed.has(path)) hide = true;
+        });
+        if (hide) continue;
+        const tr = el("tr");
+        for (const c of vis) tr.append(cellFor(c, r));
+        if (opt.onRow) {
+          const id = opt.rowId(r);
+          tr.className = "pick" + (st.selected === id ? " sel" : ""); tr.tabIndex = 0;
+          tr.title = opt.rowTitle || "";
+          tr.addEventListener("click", () => opt.onRow(r));
+          tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opt.onRow(r); } });
+        }
+        tbody.append(tr);
+      }
+      if (!list.length) { const tr = el("tr"), td = el("td", "NA", "Nothing matches the current filters."); td.colSpan = Math.max(1, vis.length); tr.append(td); tbody.append(tr); }
+      count.textContent = list.length === rows.length ? `${rows.length} rows` : `${list.length} of ${rows.length} rows`;
+      pager.textContent = "";
+      if (pages > 1) {
+        const prev = el("button", "", "‹ Prev"), next = el("button", "", "Next ›");
+        prev.disabled = st.page === 0; next.disabled = st.page >= pages - 1;
+        prev.addEventListener("click", () => { st.page -= 1; body(); }); next.addEventListener("click", () => { st.page += 1; body(); });
+        pager.append(prev, document.createTextNode(` page ${st.page + 1} of ${pages} `), next);
+      }
+      api.count = list.length;
+    }
+    function toolbar() {
+      tools.textContent = "";
+      const search = el("input"); search.type = "text"; search.placeholder = "Search all columns"; search.value = st.search;
+      search.setAttribute("aria-label", "Search all columns");
+      search.addEventListener("input", () => { st.search = search.value; changed(); });
+      tools.append(search);
+      if (groupable.length) {
+        [0, 1].forEach((i) => {
+          const lab = el("label", "", i ? "then " : "Group by "), sel = el("select");
+          sel.append(new Option("(none)", ""));
+          for (const c of groupable) sel.append(new Option(c.label, c.key));
+          sel.value = st.group[i] || "";
+          sel.addEventListener("change", () => { const g = st.group.slice(0, 2); g[i] = sel.value; st.group = [...new Set(g.filter(Boolean))]; st.collapsed.clear(); toolbar(); changed(); });
+          lab.append(sel); tools.append(lab);
+        });
+        if (st.group.length) {
+          const col = el("button", "", "Collapse all"), exp = el("button", "", "Expand all");
+          col.addEventListener("click", () => { for (const r of filtered()) { let p = ""; st.group.forEach((k) => { p += `\u0001${blank(r[k]) ? "" : r[k]}`; }); st.collapsed.add(`\u0001${p.split("\u0001")[1]}`); } body(); });
+          exp.addEventListener("click", () => { st.collapsed.clear(); body(); });
+          tools.append(col, exp);
+        }
+      }
+      const cm = el("details", "menu"), cs = el("summary", "", "Columns ▾"), cb = el("div");
+      for (const c of cols) {
+        const lab = el("label"), box = el("input"); box.type = "checkbox"; box.checked = !st.hidden.has(c.key);
+        box.addEventListener("change", () => { if (box.checked) st.hidden.delete(c.key); else st.hidden.add(c.key); head(); body(); });
+        lab.append(box, document.createTextNode(` ${c.label}`)); cb.append(lab);
+      }
+      cm.append(cs, cb); tools.append(cm);
+      const clear = el("button", "", "Clear filters");
+      clear.addEventListener("click", () => { st.filters = {}; st.enums = {}; st.search = ""; build(); if (opt.onChange) opt.onChange(api); });
+      const exp = el("button", "", "Export view (CSV)");
+      exp.addEventListener("click", exportCsv);
+      tools.append(clear, exp);
+      // saved views
+      const views = loadViews(), vsel = el("select"), vname = el("input"), vsave = el("button", "", "Save view"), vdel = el("button", "", "Delete");
+      vsel.append(new Option("Saved views", "")); Object.keys(views).sort().forEach((k) => vsel.append(new Option(k, k)));
+      vname.type = "text"; vname.placeholder = "view name"; vname.size = 12; vname.setAttribute("aria-label", "View name");
+      vsel.addEventListener("change", () => { if (vsel.value) { const n = vsel.value; apply(loadViews()[n] || {}); if (opt.onChange) opt.onChange(api); } });
+      vsave.addEventListener("click", () => { const n = vname.value.trim(); if (!n) { vname.focus(); return; } const v = loadViews(); v[n] = state(); if (!saveViews(v)) vname.value = "(storage unavailable)"; toolbar(); });
+      vdel.addEventListener("click", () => { if (!vsel.value) return; const v = loadViews(); delete v[vsel.value]; saveViews(v); toolbar(); });
+      tools.append(vsel, vname, vsave, vdel, pager, count);
+    }
+    function exportCsv() {
+      const vis = visible(), esc = (v) => {
+        let s = v === null || v === undefined ? "" : String(v);
+        if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;        // keep Excel from running it as a formula
+        return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const lines = [vis.map((c) => esc(c.label)).join(",")];
+      for (const r of filtered()) lines.push(vis.map((c) => esc(c.type === "pct" ? show(r[c.key], "pct") : r[c.key])).join(","));
+      const a = el("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" }));
+      a.download = `${opt.exportName || opt.name}.csv`; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    function build() { if (!opt.compact) toolbar(); head(); body(); }
+    const api = {
+      count: 0,
+      enumOf: (key) => (st.enums[key] ? [...st.enums[key]] : null),
+      setEnum: (key, values) => { st.enums[key] = values ? new Set(values) : null; build(); if (opt.onChange) opt.onChange(api); },
+      select: (id) => { st.selected = id; body(); },
+      host,
+    };
+    build();
+    return api;
+  }
+
+  // ------------------------------------------------------------------ page
+  let current = null, base = null;
+  const BUTTONS = ["typed", "raw", "dq", "dcma", "score", "settings", "recover"], PAIR = ["compare", "comparex", "butfor", "butforx"];
+  const MAX = 26214400;
+  function enable(off) {
+    for (const id of BUTTONS) $(id).disabled = off || !current;
+    for (const id of PAIR) $(id).disabled = off || !current || !base;
+  }
+  function showError(msg) { $("error").textContent = msg; $("error").style.display = msg ? "block" : "none"; }
+  function busy(msg) { $("status").textContent = msg || ""; enable(!!msg); }
+  function warn(list) { $("warnings").textContent = (list || []).map((w) => `Warning: ${w}.`).join(" "); }
+  function setFile(f) {
+    current = f || null;
+    $("file-name").textContent = f ? `${f.name} (${(f.size / 1048576).toFixed(2)} MiB)` : "or click to choose";
+    enable(false); showError("");
+  }
+  function setBase(f) {
+    base = f || null;
+    $("file2-name").textContent = f ? `${f.name} (${(f.size / 1048576).toFixed(2)} MiB) - click to change` : "drop a second .xer here for Compare and But-for, and for DCMA points 8, 11 and 14";
+    enable(false); showError("");
+  }
+  function zone(drop, input, set) {
+    drop.addEventListener("click", () => input.click());
+    drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+    input.addEventListener("change", () => set(input.files[0]));
+    ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) set(e.dataTransfer.files[0]); });
+  }
+  zone($("drop"), $("file"), setFile);
+  zone($("drop2"), $("file2"), setBase);
+
+  async function post(path, pair) {
+    let url = `${path}${path.includes("?") ? "&" : "?"}filename=${encodeURIComponent(current.name)}`;
+    let body = current;
+    if (pair && base) {
+      if (current.size + base.size > MAX) throw new Error(`the two files together exceed ${MAX / 1048576} MiB`);
+      url += `&split=${current.size}&filename2=${encodeURIComponent(base.name)}`;
+      body = new Blob([current, base]);
+    }
+    const resp = await fetch(url, { method: "POST", body, headers: { "Content-Type": "application/octet-stream" } });
+    if (!resp.ok) {
+      let msg = `HTTP ${resp.status}`;
+      try { const j = await resp.json(); if (j.error) msg += `: ${j.error}`; } catch (_) {}
+      throw new Error(msg);
+    }
+    return resp;
+  }
+  async function save(path, pair, what) {
+    showError(""); busy(`Building ${what}...`);
+    try {
+      const resp = await post(path, pair);
+      const m = /filename="([^"]+)"/.exec(resp.headers.get("Content-Disposition") || "");
+      const a = el("a"); a.href = URL.createObjectURL(await resp.blob());
+      a.download = m ? m[1] : "workbook.xlsx"; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      busy(""); $("status").textContent = `Downloaded ${a.download}`;
+    } catch (e) { busy(""); showError(e.message); }
+  }
+
+  // layout: three panels; panel 1 has no heading of its own (it sits under the title)
+  function layout(title, meta, t2, t3, hint) {
+    $("out-title").textContent = title; $("meta").textContent = meta || "";
+    $("t2").textContent = t2 || ""; $("p2").hidden = !t2;
+    $("t3").textContent = t3 || ""; $("h3").textContent = hint || ""; $("p3").hidden = !t3;
+    $("p2-extra").hidden = true;
+    for (const id of ["g1", "g2", "g3"]) $(id).textContent = "";
+  }
+  async function run(label, fn) {
+    if (!current) return;
+    showError(""); busy(label); $("out").hidden = true;
+    try { await fn(); $("out").hidden = false; busy(""); } catch (e) { busy(""); showError(e.message); }
+  }
+  const stem = () => (current ? current.name.replace(/\.[^.]+$/, "") : "p6");
+  const T = (key, label, extra) => ({ key, label, ...(extra || {}) });
+
+  const runDq = () => run("Running DQ checks...", async () => {
+    const data = await (await post("/api/dq")).json(), m = data.meta;
+    warn([]);
+    layout("DQ_SUMMARY", `${m.filename}: ${m.activities} activities, ${m.relationships} relationships, P6 ${m.p6_version || "?"}, ${data.findings.length} findings`, "Findings");
+    makeGrid($("g1"), { name: "dq-summary", compact: true, rows: data.summary, columns: [
+      T("check_id", "check"), T("severity", "severity"), T("count", "count", { type: "num" }), T("activities_in_scope", "scope", { type: "num" }),
+      T("pct", "pct", { type: "pct" }), T("status", "status", { type: "status" }), T("threshold", "threshold"), T("description", "description", { wrap: true })] });
+    makeGrid($("g2"), { name: "dq-findings", exportName: `${stem()}_dq_findings`, rows: data.findings, columns: [
+      T("check_id", "check"), T("severity", "severity"), T("task_code", "activity"), T("task_name", "name", { wrap: true }),
+      T("detail", "detail", { wrap: true }), T("value", "value", { type: "num", agg: "min" })] });
+  });
+
+  const runDcma = () => run("Running DCMA 14-point assessment...", async () => {
+    const data = await (await post("/api/dcma", true)).json(), m = data.meta;
+    warn(data.warnings);
+    layout(`DCMA 14-point: ${data.overall.text}`,
+      `${m.filename}: ${m.activities} activities, ${m.relationships} relationships, P6 ${m.p6_version || "?"}, ${data.findings.length} findings. ${m.baseline ? `Baseline: ${m.baseline}.` : "Add a baseline file for points 11 and 14."} Point 12 needs the CPM engine.`,
+      "Findings", null);
+    const findings = data.findings.map((f) => ({ ...f, counted: f.counted ? "yes" : "info" }));
+    let fg = null;
+    const sg = makeGrid($("g1"), { name: "dcma-summary", compact: true, rows: data.summary, rowId: (r) => r.check_id,
+      rowTitle: "Click to list this point's findings",
+      onRow: (r) => { const cur = fg.enumOf("check_id"); fg.setEnum("check_id", cur && cur.length === 1 && cur[0] === r.check_id ? null : [r.check_id]); },
+      columns: [T("point", "point", { type: "num" }), T("name", "name"), T("count", "count", { type: "num" }), T("scope", "scope", { type: "num" }),
+        T("result", "result"), T("status", "status", { type: "status" }), T("threshold", "threshold", { wrap: true }), T("note", "note", { wrap: true })] });
+    fg = makeGrid($("g2"), { name: "dcma-findings", exportName: `${stem()}_dcma_findings`, rows: findings,
+      onChange: (g) => { const cur = g.enumOf("check_id"); sg.select(cur && cur.length === 1 ? cur[0] : null); },
+      columns: [T("point", "point", { type: "num" }), T("check_id", "check"), T("counted", "counted"), T("wbs", "WBS", { groupable: true }),
+        T("task_code", "activity"), T("task_name", "name", { wrap: true }), T("detail", "detail", { wrap: true }), T("value", "value", { type: "num", agg: "min" })] });
+  });
+
+  const runCompare = () => run("Comparing...", async () => {
+    if (!base) return;
+    const data = await (await post("/api/compare", true)).json();
+    warn(data.warnings);
+    layout("Compare: previous to current", `previous: ${data.meta.previous}; current: ${data.meta.current}; ${data.changes.length} changes`, "Changes");
+    makeGrid($("g1"), { name: "compare-summary", compact: true, rows: data.summary, columns: [
+      T("metric", "metric"), T("previous", "previous"), T("current", "current"), T("change", "change")] });
+    makeGrid($("g2"), { name: "compare-changes", exportName: `${stem()}_changes`, rows: data.changes, columns: [
+      T("category", "category"), T("wbs", "WBS", { groupable: true }), T("task_code", "activity"), T("task_name", "name", { wrap: true }),
+      T("field", "field", { groupable: true }), T("previous", "previous", { wrap: true }), T("current", "current", { wrap: true }),
+      T("delta_days", "change (d)", { type: "num", agg: "max" })] });
+  });
+
+  // ISO date-times only ("2026-12-17T17:00:00" -> "2026-12-17 17:00"); other text passes through whole
+  const dt = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? v.replace("T", " ").slice(0, 16) : v);
+  const butforPath = (fmt) => {
+    const t = $("target").value.trim();
+    return "/api/butfor" + (fmt ? `?format=${fmt}` : "") + (t ? `${fmt ? "&" : "?"}target=${encodeURIComponent(t)}` : "");
+  };
+  const runButfor = () => run("Recalculating each revision...", async () => {
+    if (!base) return;
+    const data = await (await post(butforPath(""), true)).json();
+    warn(data.warnings);
+    const gate = data.gate.map((g) => `${g.file} ${g.gate} (${g.activities_off} of ${g.open_activities} off)`).join("; ");
+    if (data.refused) {
+      layout("But-for: refused", `CPM engine check: ${gate}. ${data.refused}.`);
+      makeGrid($("g1"), { name: "butfor-gate", compact: true, rows: data.gate, columns: [
+        T("file", "file"), T("source", "source"), T("gate", "gate", { type: "status" }), T("activities_off", "off", { type: "num" }),
+        T("open_activities", "open", { type: "num" }), T("finish_delta_days", "finish delta (d)", { type: "num" })] });
+      return;
+    }
+    const rev = data.summary.find((s) => s.item === "From revisions"), prog = data.summary.find((s) => s.item === "From progress");
+    layout(`But-for: ${rev.working_days >= 0 ? "+" : ""}${rev.working_days} wd from revisions, ${prog.working_days >= 0 ? "+" : ""}${prog.working_days} wd from progress`,
+      `previous: ${data.meta.previous}; current: ${data.meta.current}; CPM engine check: ${gate}. Effect = current finish minus the finish with that one revision undone; + pushed the finish out. Single effects do not add up when revisions overlap.`,
+      "Revisions", "Downstream", "Click a revision to list the activities it moved.");
+    const narr = el("div", "narr");
+    let list = null;
+    for (const para of data.narrative || []) {
+      if (para.startsWith("- ")) {
+        if (!list) { list = el("ul"); narr.append(list); }
+        const li = el("li"); li.textContent = para.slice(2); list.append(li);
+      } else { list = null; const p = el("p"); p.textContent = para; narr.append(p); }
+    }
+    const summary = data.summary.map((s) => ({ ...s, date: dt(s.date) }));
+    makeGrid($("g1"), { name: "butfor-summary", compact: true, rows: summary, columns: [
+      T("item", "item"), T("date", "finish"), T("working_days", "working days", { type: "num" }),
+      T("calendar_days", "calendar days", { type: "num" }), T("note", "note", { wrap: true })] });
+    $("g1").prepend(narr);
+    const changes = data.changes.map((c) => ({ ...c, butfor_finish: dt(c.butfor_finish),
+      on_longest_path: c.on_longest_path === null ? "" : (c.on_longest_path ? "yes" : "no") }));
+    const down = data.downstream.map((d) => ({ ...d, current_finish: dt(d.current_finish), butfor_finish: dt(d.butfor_finish) }));
+    let dg = null;
+    const cg = makeGrid($("g2"), { name: "butfor-changes", exportName: `${stem()}_butfor`, rows: changes, rowId: (r) => String(r.change_id),
+      sort: [{ key: "finish_effect_days", dir: -1 }], rowTitle: "Click to list the activities this revision moved",
+      onRow: (r) => { const cur = dg.enumOf("change_id"); const v = String(r.change_id); dg.setEnum("change_id", cur && cur.length === 1 && cur[0] === v ? null : [v]); },
+      columns: [T("change_id", "#", { type: "num" }), T("category", "category", { groupable: true }), T("task_code", "activity / link"), T("name", "name", { wrap: true }), T("field", "what changed", { wrap: true }),
+        T("previous", "previous", { wrap: true }), T("current", "current", { wrap: true }), T("finish_effect_days", "finish effect (wd)", { type: "num", agg: "max" }),
+        T("butfor_finish", "finish without it", { type: "date" }), T("on_longest_path", "on longest path"), T("downstream_count", "downstream", { type: "num" }),
+        T("note", "note", { wrap: true })] });
+    dg = makeGrid($("g3"), { name: "butfor-downstream", exportName: `${stem()}_butfor_downstream`, rows: down.map((d) => ({ ...d, change_id: String(d.change_id) })),
+      onChange: (g) => { const cur = g.enumOf("change_id"); cg.select(cur && cur.length === 1 ? cur[0] : null); },
+      columns: [T("change_id", "revision #"), T("task_code", "activity"), T("name", "name", { wrap: true }),
+        T("current_finish", "current finish", { type: "date" }), T("butfor_finish", "finish without it", { type: "date" }),
+        T("finish_effect_days", "finish effect (wd)", { type: "num", agg: "max" }), T("tf_effect_days", "float effect (d)", { type: "num", agg: "min" }),
+        T("current_tf_days", "float now (d)", { type: "num", agg: "min" }), T("butfor_tf_days", "float without it (d)", { type: "num" })] });
+  });
+
+  const runRecover = () => run("Recalculating each recovery option...", async () => {
+    const t = $("rtarget").value.trim();
+    const fixed = $("rfixed").value.split(/[\s,;]+/).filter(Boolean).join(",");
+    const q = [t && `target=${encodeURIComponent(t)}`, fixed && `fixed=${encodeURIComponent(fixed)}`].filter(Boolean);
+    const data = await (await post("/api/recover" + (q.length ? `?${q.join("&")}` : ""))).json();
+    warn(data.warnings);
+    const gate = `${data.gate.gate} (${data.gate.activities_off} of ${data.gate.open_activities} off)`;
+    if (data.refused) {
+      layout("Recover: refused", `CPM engine check: ${gate}. ${data.refused}.`);
+      return;
+    }
+    const best = data.options.find((o) => o.gained_days > 0);
+    layout(best ? `Recover: best option gains ${best.gained_days} wd${best.recovers ? " and meets the date" : ""}` : "Recover: no option gains time",
+      `${data.meta.filename}: target ${data.target.label}; CPM engine check: ${gate}. Every option needs a field check; duration cuts need added crew.`,
+      "Options", "Driving chain");
+    const summary = data.summary.map((s) => ({ ...s, value: dt(s.value) }));
+    makeGrid($("g1"), { name: "recover-summary", compact: true, rows: summary, columns: [
+      T("item", "item"), T("value", "value", { wrap: true }), T("note", "note", { wrap: true })] });
+    const opts = data.options.map((o) => ({ ...o, target_finish: dt(o.target_finish), project_finish: dt(o.project_finish),
+      recovers: o.recovers === null ? "" : (o.recovers ? "yes" : "no") }));
+    makeGrid($("g2"), { name: "recover-options", exportName: `${stem()}_recovery`, rows: opts, columns: [
+      T("rank", "rank", { type: "num" }), T("kind", "kind", { groupable: true }), T("changes", "changes", { type: "num" }), T("what", "what changes", { wrap: true }),
+      T("gained_days", "gained (wd)", { type: "num", agg: "max" }), T("target_finish", "target finish", { type: "date" }), T("recovers", "meets date"),
+      T("target_float_days", "float after (d)", { type: "num", agg: "max" }), T("project_finish", "project finish", { type: "date" }),
+      T("flags", "flags", { wrap: true }), T("note", "note", { wrap: true })] });
+    makeGrid($("g3"), { name: "recover-chain", exportName: `${stem()}_recovery_chain`, rows: data.chain, columns: [
+      T("seq", "#", { type: "num" }), T("pred", "predecessor"), T("pred_name", "name", { wrap: true }), T("succ", "successor"),
+      T("succ_name", "name", { wrap: true }), T("type", "type"), T("lag_days", "lag (d)", { type: "num" }), T("options", "options", { type: "num" })] });
+  });
+
+  const runSettings = () => run("Reading schedule settings...", async () => {
+    const data = await (await post("/api/settings")).json();
+    warn([]);
+    const checks = data.settings.filter((r) => (r.note || "").startsWith("CHECK")).length;
+    layout(`Schedule settings: ${checks} to check`, `${data.meta.filename}: calculation settings stored in the file. Rows marked CHECK change how float and the critical path should be read.`);
+    makeGrid($("g1"), { name: "settings", exportName: `${stem()}_settings`, rows: data.settings, columns: [
+      T("project", "project"), T("setting", "setting", { wrap: true }), T("value", "value"), T("note", "note", { wrap: true }),
+      T("field", "XER field", { hidden: true })] });
+  });
+
+  const runScore = (groupBy) => run("Scoring...", async () => {
+    const by = typeof groupBy === "string" ? groupBy : "wbs";
+    const data = await (await post(`/api/score?group_by=${encodeURIComponent(by)}`)).json();
+    warn(data.warnings);
+    layout(`Quality score: ${data.score === null ? "n/a" : data.score} / 100`,
+      `${data.meta.filename}: ${data.meta.activities} activities, ${data.flags.length} flags. Score 100 = nothing flagged; each metric reaches 0 at four times its limit (20% for zero-limit metrics).`,
+      "By group", "Flagged activities",
+      "Click a metric row or a group row above to filter this table. Sort with the column headers; filter, group and export with the controls below.");
+    const sel = $("groupby"); sel.textContent = "";
+    for (const o of data.group_options) sel.append(new Option(o === "wbs" ? "WBS" : o, o));
+    sel.value = data.group_by; $("p2-extra").hidden = false;
+    const codes = data.group_options.filter((o) => o !== "wbs");
+    const gkey = data.group_by === "wbs" ? "wbs" : `code:${data.group_by}`;
+    const flags = data.flags.map((f) => { const r = { ...f }; for (const c of codes) r[`code:${c}`] = (f.codes || {})[c] || ""; return r; });
+    const groups = data.groups.map((g) => ({ ...g, flagged_text: Object.entries(g.flagged).map(([k, v]) => `${k} ${v}`).join(", "), flags: Object.values(g.flagged).reduce((a, b) => a + b, 0) }));
+    let fg = null;
+    const one = (key) => { const cur = fg.enumOf(key); return cur && cur.length === 1 ? cur[0] : null; };
+    const toggle = (key, value) => { fg.setEnum(key, one(key) === value ? null : [value]); $("t3").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    const mg = makeGrid($("g1"), { name: "score-metrics", compact: true, rows: data.metrics, rowId: (r) => r.metric,
+      rowTitle: "Click to list the activities behind this metric", onRow: (r) => toggle("metric", r.metric),
+      columns: [T("name", "metric", { wrap: true }), T("weight", "weight", { type: "num" }), T("flagged", "flagged", { type: "num" }), T("population", "of", { type: "num" }),
+        T("rate", "rate", { type: "pct" }), T("limit", "limit", { type: "pct" }), T("status", "status", { type: "status" }), T("score", "score", { type: "bar" })] });
+    const gg = makeGrid($("g2"), { name: "score-groups", compact: true, rows: groups, rowId: (r) => r.group, sort: [{ key: "score", dir: 1 }],
+      rowTitle: "Click to list the activities flagged in this group", onRow: (r) => toggle(gkey, r.group),
+      columns: [T("group", "group", { wrap: true }), T("activities", "open activities", { type: "num" }), T("score", "score", { type: "bar" }),
+        T("flags", "flags", { type: "num" }), T("worst", "worst metric"), T("flagged_text", "flagged", { wrap: true })] });
+    fg = makeGrid($("g3"), { name: "score-flags", exportName: `${stem()}_flagged`, rows: flags,
+      onChange: () => { mg.select(one("metric")); gg.select(one(gkey)); $("t3").textContent = `Flagged activities (${fg ? fg.count : flags.length} of ${flags.length})`; },
+      columns: [T("metric", "metric"), T("wbs", "WBS", { groupable: true }), ...codes.map((c) => T(`code:${c}`, c, { groupable: true })),
+        T("task_code", "activity"), T("task_name", "name", { wrap: true }), T("detail", "why it is flagged", { wrap: true }), T("status", "status"),
+        T("start", "start", { type: "date", agg: "min" }), T("finish", "finish", { type: "date", agg: "max" }),
+        T("total_float_d", "float (d)", { type: "num", agg: "min" }), T("predecessors", "predecessors", { wrap: true }), T("successors", "successors", { wrap: true })] });
+    $("t3").textContent = `Flagged activities (${flags.length} of ${flags.length})`;
+  });
+
+  $("typed").addEventListener("click", () => current && save("/api/convert?raw=0", false, "typed workbook"));
+  $("raw").addEventListener("click", () => current && save("/api/convert?raw=1", false, "raw workbook"));
+  $("dq").addEventListener("click", runDq);
+  $("dcma").addEventListener("click", runDcma);
+  $("score").addEventListener("click", () => runScore("wbs"));
+  $("settings").addEventListener("click", runSettings);
+  $("groupby").addEventListener("change", (e) => runScore(e.target.value));
+  $("compare").addEventListener("click", runCompare);
+  $("comparex").addEventListener("click", () => current && base && save("/api/compare?format=xlsx", true, "compare workbook"));
+  $("butfor").addEventListener("click", runButfor);
+  $("recover").addEventListener("click", runRecover);
+  $("butforx").addEventListener("click", () => current && base && save(butforPath("xlsx"), true, "but-for workbook"));
+})();
+</script>
+</body>
+</html>
