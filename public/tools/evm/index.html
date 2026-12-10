@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVM Progress Tracker | Bob LeMieux</title>
+<meta name="description" content="Hours-weighted physical percent complete for construction: milestone-weighted progress by drawing, rolled up to line item, discipline and project. Opens and saves your Excel tracker in the browser.">
+<style>
+  :root { --bg:#f6f7f9; --fg:#1d232b; --muted:#5d6875; --card:#fff; --line:#d9dee4; --soft:#eef1f4;
+          --accent:#1f6feb; --bad:#b42318; --ok:#1a7f37; --warn:#b7791f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1318; --fg:#e6e9ed; --muted:#9aa4af; --card:#161b22; --line:#2d333b; --soft:#1c222a;
+            --accent:#4c8dff; --bad:#ff7b72; --ok:#3fb950; --warn:#d29922; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 1400px; margin: 0 auto; padding: 24px 16px 64px; }
+  a.back { display:inline-block; margin-bottom:10px; color:var(--accent); text-decoration:none; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; }
+  p.sub { margin: 0 0 12px; color: var(--muted); max-width: 980px; }
+  .muted { color: var(--muted); }
+  #engine.ok { color: var(--ok); } #engine.bad { color: var(--bad); }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; background: var(--card); text-align: center;
+          cursor: pointer; padding: 26px 16px; margin: 12px 0; }
+  #drop.over { border-color: var(--accent); }
+  #drop strong { display: block; font-size: 15px; margin-bottom: 4px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card);
+           color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  #error { color: var(--bad); margin: 8px 0; }
+  #restored { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 16px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; background: var(--card); }
+  th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); z-index: 1; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.disc { cursor: pointer; font-weight: 600; }
+  tr.disc:hover { background: var(--soft); }
+  tr.line td:first-child { padding-left: 26px; }
+  tr.total td { font-weight: 700; border-top: 2px solid var(--fg); }
+  .up { color: var(--ok); } .down { color: var(--bad); }
+  .bar { display:inline-block; width: 90px; height: 8px; border-radius: 4px; background: var(--line); vertical-align: middle; margin-right: 6px; }
+  .bar i { display:block; height: 100%; border-radius: 4px; background: var(--accent); }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; max-height: 70vh; overflow-y: auto; }
+  tr.lhead td { background: var(--soft); font-weight: 600; }
+  tr.lhead td.ms { font-weight: 500; font-size: 12px; color: var(--muted); text-align: center; white-space: normal; min-width: 70px; }
+  td.inp { text-align: center; padding: 3px 4px; }
+  td.inp input { width: 62px; font: inherit; text-align: right; padding: 3px 5px; border-radius: 5px; border: 1px solid var(--line);
+                 background: var(--card); color: var(--fg); font-variant-numeric: tabular-nums; }
+  td.inp input.done { background: color-mix(in srgb, var(--ok) 14%, var(--card)); }
+  td.inp input.changed { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn) inset; }
+  td.inp input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  select { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+  .legend { font-size: 12px; color: var(--muted); }
+  .legend b { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin: 0 4px 0 10px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/controls-ai/">&larr; Controls &amp; AI</a>
+  <h1>EVM Progress Tracker</h1>
+  <p class="sub">Hours-weighted physical percent complete for construction work. Each line item has its own weighted
+    milestones (rules of credit); progress is entered per drawing, earned hours roll up to line item, discipline and
+    project. Opens your Excel progress tracker and saves it back with its formulas and formatting intact. Runs entirely
+    in your browser: the workbook is never uploaded.</p>
+  <p id="engine" class="muted" aria-live="polite">Loading the workbook engine (first visit only)...</p>
+
+  <div id="drop" tabindex="0" role="button" aria-label="Choose or drop a progress-tracker workbook">
+    <strong>Drop a progress-tracker workbook (.xlsx) here</strong>
+    <span id="file-name" class="muted">or click to choose</span>
+    <input id="file" type="file" accept=".xlsx" hidden>
+  </div>
+  <div class="row">
+    <button id="sample" type="button">Open the sample tracker</button>
+    <span class="muted">A 10-discipline data-center tracker: 224 line items, 1,071 milestones, 50,895 budget hours, no progress yet.</span>
+  </div>
+  <div id="error" role="alert"></div>
+  <div id="restored" hidden></div>
+
+  <section id="out" hidden>
+    <div class="cards">
+      <div class="card"><div class="k">Physical % complete</div><div class="v" id="c-pct"></div><div class="d" id="c-pct-d"></div></div>
+      <div class="card"><div class="k">Earned hours</div><div class="v" id="c-earned"></div><div class="d" id="c-earned-d"></div></div>
+      <div class="card"><div class="k">Budget hours</div><div class="v" id="c-budget"></div><div class="d" id="c-count"></div></div>
+      <div class="card"><div class="k">Drawings complete</div><div class="v" id="c-done"></div><div class="d" id="c-started"></div></div>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="save">Download updated workbook</button>
+      <button id="csv">Download summary (CSV)</button>
+      <button id="checkpoint" title="Remember today's percentages as the previous period for the Prev % and change columns">Close period (save checkpoint)</button>
+      <button id="revert" title="Throw away the edits made here and go back to the values in the file">Discard my edits</button>
+      <span id="status" class="muted" aria-live="polite"></span>
+    </div>
+
+    <h2>Rollup by discipline <span class="muted" style="font-weight:400;font-size:13px">(click a discipline to expand its line items)</span></h2>
+    <div class="wrap" style="max-height:none">
+      <table id="rollup"><thead><tr>
+        <th>Discipline / line item</th><th class="n">Budget hrs</th><th class="n" id="prev-h">Prev %</th><th class="n">Cur %</th>
+        <th class="n">Change</th><th class="n">Earned hrs</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <h2>Progress entry</h2>
+    <div class="row">
+      <label>Discipline <select id="disc"></select></label>
+      <label><input type="checkbox" id="hide-done"> hide complete drawings</label>
+      <span class="legend">Enter 0-100 per milestone.<b style="background:color-mix(in srgb, var(--ok) 30%, transparent)"></b>100%<b style="border:2px solid var(--warn)"></b>changed here</span>
+    </div>
+    <div class="wrap"><table id="entry"><tbody></tbody></table></div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

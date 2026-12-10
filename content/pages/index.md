@@ -92,7 +92,7 @@ sections:
         textAlign: left
   - type: FeaturedItem
     title: Controls & AI
-    text: 'Turnover, schedule and cost tools, plus Marley1: local AI on an 8 GB board.'
+    text: 'Working P6 scheduler, parser, DCMA 14 schedule checks and an EVM tracker you can use in your browser, plus Marley1: local AI on an 8 GB board.'
     actions:
     - type: Link
       label: Controls & AI
