@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!--
+  Netlify Forms registration. Next.js renders the real form on the client, so Netlify's
+  deploy-time form detection never sees it. This static copy declares the form and its
+  fields; FormBlock posts submissions here. Keep the field names in step with the
+  ContactSection form in content/pages/index.md.
+-->
+<html>
+    <body>
+        <form name="sign-up-form" data-netlify="true" netlify-honeypot="bot-field" hidden>
+            <input type="hidden" name="form-name" value="sign-up-form" />
+            <input name="bot-field" />
+            <input name="firstName" />
+            <input name="lastName" />
+            <input type="email" name="email" />
+            <textarea name="message"></textarea>
+        </form>
+    </body>
+</html>
