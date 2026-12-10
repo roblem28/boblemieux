@@ -1774,7 +1774,7 @@ body.hidden-ui.hint .wake { opacity: 1; }
     fetch(NOW_URL + '?room=' + room, { cache: 'no-store' }).then(function (r) {
       if (r.status === 404 || r.status === 405 || r.status === 501) {      // this copy of the page has no song service behind it
         pollDead = true;
-        $('pair-note').textContent = 'Song names only work on the boblemieux.ai copy of Bloop.';
+        $('pair-note').textContent = 'Song names only work on the boblem.com copy of Bloop.';
         return null;
       }
       return r.ok ? r.json() : null;

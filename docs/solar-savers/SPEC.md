@@ -2,7 +2,7 @@
 
 Authoritative. Where a prompt or agent disagrees with this file, this file wins; flag the conflict.
 File under review: `public/games/solar-savers/index.html` (single file, Three.js r160 via cdnjs importmap, no build).
-Live: https://boblemieux.ai/games/solar-savers/ · Tests: `tests/solar-savers/run.js <url>`
+Live: https://boblem.com/games/solar-savers/ · Tests: `tests/solar-savers/run.js <url>`
 
 ## 1. Premise
 Single-player first-person 3D space shooter. The player flies a rebel fighter through an occupied outer solar system to reach the Planatron, a moon-sized battle station, and destroy it by shooting out its weak points before its cannon charges. Original IP; see §13.

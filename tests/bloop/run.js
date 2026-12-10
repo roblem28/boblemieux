@@ -88,7 +88,7 @@ const post = (room, body) => call('POST', room, body);
   const p2 = await b.newPage({ viewport: { width: 390, height: 844 } });
   await p2.route('**/bloop-now**', q => q.fulfill({ status: 404, contentType: 'text/html', body: '<h1>404</h1>' }));
   await p2.goto(base + '/bloop/'); await p2.click('#what'); await p2.waitForTimeout(800);
-  ok('page without the function explains itself', (await p2.textContent('#pair-note')).includes('only work on the boblemieux.ai copy'));
+  ok('page without the function explains itself', (await p2.textContent('#pair-note')).includes('only work on the boblem.com copy'));
   // ---- six shows, each with its own shader ('graphics start' above fails if any one does not compile), and eight colour sets
   const p3 = await b.newPage({ viewport: { width: 844, height: 390 } });
   p3.on('pageerror', e => errors.push(String(e)));

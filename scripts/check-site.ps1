@@ -1,6 +1,6 @@
-# Site restructure check. Usage: .\scripts\check-site.ps1 -Base https://boblemieux.ai
+# Site restructure check. Usage: .\scripts\check-site.ps1 -Base https://boblem.com
 # Pass = "Failures: 0". Works in Windows PowerShell 5.1 and PowerShell 7.
-param([string]$Base = "https://boblemieux.ai")
+param([string]$Base = "https://boblem.com")
 $Base = $Base.TrimEnd("/")
 $ok = @("/", "/work/", "/controls-ai/", "/maps-data/", "/play/", "/blog/", "/blog/post-four/",
         "/projects/marley1/", "/projects/weather/", "/projects/fec/", "/projects/spending/", "/projects/nyt/",
