@@ -35,8 +35,11 @@ export function seoGenerateMetaTags(page, site) {
 
 export function seoGenerateTitle(page, site) {
     let title = page.metaTitle ? page.metaTitle : page.title;
-    if (site.titleSuffix && page.addTitleSuffix !== false) {
-        title = `${title} - ${site.titleSuffix}`;
+    // titleSuffix is the bare site name. Skip it when the title already names the site
+    // (most metaTitles do), so tabs never read "Bob LeMieux — X | Bob LeMieux".
+    const suffix = site.titleSuffix?.replace(/^[\s|\-–—]+/, '').trim();
+    if (suffix && page.addTitleSuffix !== false && !title.toLowerCase().includes(suffix.toLowerCase())) {
+        title = `${title} | ${suffix}`;
     }
     return title;
 }

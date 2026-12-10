@@ -1,7 +1,7 @@
 {
     "type": "Config",
     "favicon": "/images/favicon.svg",
-    "titleSuffix": "| Bob LeMieux",
+    "titleSuffix": "Bob LeMieux",
     "defaultSocialImage": "/images/bob.jpg",
     "header": {
         "type": "Header",
