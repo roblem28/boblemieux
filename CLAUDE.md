@@ -3,7 +3,7 @@
 ## Canonical checkout
 
 - **`~/Projects/boblemieux` on branch `main`.** This is the working copy and the
-  deploy path. Netlify builds `main` and publishes to https://boblemieux.ai.
+  deploy path. Netlify builds `main` and publishes to https://boblem.com.
 - Remote is https://github.com/roblem28/boblemieux.git.
 - There is a second checkout under `~/OneDrive/Documents/GitHub/boblemieux`. It is
   **not** the working copy — it sits on an unrelated branch and is not deployed.

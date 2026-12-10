@@ -16,7 +16,7 @@
 
 const BASE = 'https://api.weather.gov';
 // Descriptive UA is mandatory; api.weather.gov 403s requests without one.
-const USER_AGENT = 'boblemieux.ai weather map, contact roblem28@gmail.com';
+const USER_AGENT = 'boblem.com weather map, contact roblem28@gmail.com';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
