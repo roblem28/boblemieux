@@ -207,6 +207,25 @@ const post = (room, body) => call('POST', room, body);
   const t1 = await p5.evaluate(() => window.__bloop.fsVideo ? window.__bloop.fsVideo.currentTime : -1); await p5.waitForTimeout(1200);
   ok('the video keeps moving', t1 >= 0 && (await p5.evaluate(() => window.__bloop.fsVideo.currentTime)) > t1 + 0.5);
   await p5.close();
+  // sideways iPhone: Safari's visible area is a thin strip (844x340 here) but the screen is 844x390 (reported upright).
+  // The video must take the whole screen's shape, or the player and the mirrored TV show a ribbon.
+  const p6 = await b.newPage({ viewport: { width: 844, height: 340 }, screen: { width: 390, height: 844 } });
+  p6.on('pageerror', x => errors.push(String(x)));
+  await p6.goto(base + '/bloop/#fsvideo'); await p6.waitForTimeout(700);
+  await p6.click('#fs');
+  await p6.waitForFunction(() => window.__bloop.fsVideo && window.__bloop.fsVideo.videoWidth > 0, null, { timeout: 8000 }).catch(() => {});
+  const wide = await p6.evaluate(() => { const v = window.__bloop.fsVideo; return v ? { w: v.videoWidth, h: v.videoHeight } : null; });
+  ok('sideways, the video takes the whole screen shape, not the browser strip', !!wide && Math.abs(wide.w / wide.h - 844 / 390) < 0.02 && wide.h % 2 === 0, JSON.stringify(wide));
+  await p6.close();
+  // upright: unchanged, the video follows the page
+  const p7 = await b.newPage({ viewport: { width: 390, height: 700 }, screen: { width: 390, height: 844 } });
+  p7.on('pageerror', x => errors.push(String(x)));
+  await p7.goto(base + '/bloop/#fsvideo'); await p7.waitForTimeout(700);
+  await p7.click('#fs');
+  await p7.waitForFunction(() => window.__bloop.fsVideo && window.__bloop.fsVideo.videoWidth > 0, null, { timeout: 8000 }).catch(() => {});
+  const tall = await p7.evaluate(() => { const v = window.__bloop.fsVideo; return v ? { w: v.videoWidth, h: v.videoHeight } : null; });
+  ok('upright, the video still follows the page shape', !!tall && Math.abs(tall.w / tall.h - 390 / 700) < 0.02, JSON.stringify(tall));
+  await p7.close();
   ok('controls do not overflow sideways in landscape', await p3.evaluate(() => { const s = document.getElementById('sheet'); return s.scrollWidth <= s.clientWidth; }));
   // ---- Home Screen: full-screen tags, and the room travels in the address because the icon gets its own storage
   ok('page asks to run full-screen from the Home Screen', (await p3.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content')) === 'yes');
