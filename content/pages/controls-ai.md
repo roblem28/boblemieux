@@ -2,7 +2,7 @@
 type: PageLayout
 title: Controls & AI
 metaTitle: Bob LeMieux — Controls & AI
-metaDescription: 'Free browser tools for Primavera P6 schedules: a CPM scheduler, XER to Excel parser, DCMA 14 and schedule quality checks, and an EVM progress tracker. Plus Marley1:
+metaDescription: 'Free browser tools for Primavera P6 schedules: a CPM scheduler, a 3D + 4D + EVM demo, XER to Excel parser, DCMA 14 and schedule quality checks, and an EVM progress tracker. Plus Marley1:
   local AI running on small edge hardware.'
 socialImage: /images/marley1.jpg
 colors: colors-a
@@ -81,6 +81,20 @@ sections:
     - type: Link
       label: Open the tracker
       url: /tools/evm/
+    styles:
+      self:
+        textAlign: left
+  - type: FeaturedItem
+    title: Bob's Molecule (3D + 4D + EVM + quality)
+    subtitle: three.js + Python · runs in your browser
+    text: A 3D model, its P6 schedule, earned value and the DCMA 14 quality check bonded
+      in one view. Scrub the timeline to watch the model build, and click any element,
+      activity or failed check to trace it through the schedule and roll the EVM up for
+      just that scope. Load your own .xer to run it on your job.
+    actions:
+    - type: Link
+      label: Open the molecule
+      url: /tools/molecule/
     styles:
       self:
         textAlign: left
