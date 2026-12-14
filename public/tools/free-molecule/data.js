@@ -5,7 +5,7 @@ export const NUCLEUS = {
   id: "freehive", name: "Free Hive",
   what: "Your starter app. It runs on your computer, links your free tools together, and notices what you've learned so this map colors itself.",
   free: "Free. It runs only on free things: a local AI (Ollama), free AI chat, the Gemini free tier and free Kaggle GPU time.",
-  limits: "Runs on your own computer. What it learns about you stays there.",
+  limits: "Runs on your own computer. What it learns about you stays there. Not public yet: ask Bob for the Free Hive zip.",
 };
 
 export const GROUPS = {
@@ -640,6 +640,7 @@ export const MISSIONS = [
   { id: "trainai", name: "Train an AI on a free GPU",        atoms: ["kagglelearn", "python", "kaggle", "huggingface"] },
   { id: "quake",   name: "Map real earthquakes",             atoms: ["usgs", "python", "jupyter", "qgis"] },
   { id: "server",  name: "Run a free 24/7 server",           atoms: ["github", "oracle", "python", "ghactions"] },
+  { id: "free_hive", name: "Run your first Free Hive round", atoms: ["python", "ollama", "aistudio", "kaggle"] },
 ];
 
 // Demo profile: what Free Hive might report for a 7th grader one month in.
