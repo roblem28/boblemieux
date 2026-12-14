@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* proxied at boblem.com/tools/free-molecule: on the bare path, pin a base so relative files resolve inside it */
+if (!/\/$|\.html$/.test(location.pathname)) document.write('<base href="' + location.pathname + '/">');</script>
+<title>Bob's Free Molecule: free tools to learn and build anything</title>
+<meta name="description" content="A 3D map of free tools anyone can use to learn and build: AI, games, 3D, code, art, video and robots. It colors what you know and coaches your next step.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Bob's Free Molecule</h1>
+    <div class="sub">Free tools to learn and build anything. Every ball is a tool. Every stick is a way they work together.</div>
+  </div>
+  <div class="hdr-actions">
+    <label>Color by <select id="mode">
+      <option value="know">What you know</option>
+      <option value="area">Area</option>
+    </select></label>
+    <input id="search" type="search" placeholder="Find a tool…" autocomplete="off">
+    <select id="mission"><option value="">Missions…</option></select>
+  </div>
+</header>
+
+<main>
+  <div id="stage">
+    <canvas id="c3d"></canvas>
+    <div id="labels"></div>
+    <div id="legend"></div>
+    <div id="source" class="pill"></div>
+    <div id="toast" hidden></div>
+  </div>
+
+  <aside id="side">
+    <section id="coach" class="card">
+      <h2>Your coach</h2>
+      <div id="coachBody">Loading…</div>
+    </section>
+    <section id="info" class="card" hidden>
+      <div class="ih"><span id="iDot" class="dot"></span><h2 id="iName"></h2><button id="iClose" title="Close (Esc)">×</button></div>
+      <div id="iArea" class="sub"></div>
+      <div id="iLevel" class="lvl"></div>
+      <p id="iWhat"></p>
+      <div class="kv"><b>Free:</b> <span id="iFree"></span></div>
+      <div class="kv"><b>Limits:</b> <span id="iLimits"></span></div>
+      <div class="kv" id="iAgeRow"><b>Age to sign up:</b> <span id="iAge"></span></div>
+      <a id="iLink" class="go" target="_blank" rel="noopener">Get it free ↗</a>
+      <h3>Works with</h3>
+      <ul id="iBonds"></ul>
+    </section>
+    <section class="card small">
+      <h3>How it knows</h3>
+      <p>You never mark anything. The <b>free hive</b> starter app on your computer notices what you have installed, what you use,
+        and the missions you finish, then this map updates by itself:
+        <span class="k red">red</span> = new to you, <span class="k yel">yellow</span> = learning, <span class="k grn">green</span> = you know it.
+        It all stays on your computer.</p>
+      <p class="sub">Ask a parent before making accounts. Many sign-ups need you to be 13+, and some are 18+.
+        Free tiers change; facts checked Dec 14, 2026.</p>
+      <button id="btnDemo">▶ Play a demo month</button>
+    </section>
+  </aside>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
