@@ -308,8 +308,13 @@ function setupBlock(a) {
 async function hiveAct(act, id) {
   try {
     const r = await fetch(`${HIVE}/api/${act}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ atom: id }) });
-    toast(r.ok ? (act === "install" ? "Free Hive is asking you to approve the install." : act === "connect" ? "Approve the connection in Free Hive." : "Everything disconnected and wiped.")
-      : "Free Hive said no. Check its window.");
+    const j = r.ok ? await r.json().catch(() => ({})) : null;
+    if (!j) return toast("Free Hive said no. Check its window.");
+    if (act === "disconnect_all") {
+      const manual = (j.done || []).filter(l => /^MANUAL:/.test(l));
+      return toast(manual.length ? `Wiped. ${manual.length} thing(s) to finish by hand: ${manual.map(l => l.replace(/^MANUAL:\s*/, "")).join(" · ")}` : "Everything disconnected and wiped.");
+    }
+    toast("Approve it in the Free Hive window. Only you can say yes.");
   } catch { toast("Free Hive isn't running."); }
 }
 document.addEventListener("click", e => { const b = e.target.closest(".hive-act"); if (b) { e.stopPropagation(); hiveAct(b.dataset.act, b.dataset.id); } });
