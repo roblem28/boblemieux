@@ -98,6 +98,20 @@ sections:
     styles:
       self:
         textAlign: left
+  - type: FeaturedItem
+    title: Bob's Free Molecule (free tools for everyone)
+    subtitle: three.js · runs in your browser
+    text: A 3D map of 113 free things anyone can use to learn and build, from AI and free GPUs
+      to Blender, Godot, Arduino, open data, library cards and mentors. The free hive starter
+      app colors what you know red, yellow or green, and a coach suggests your next step plus a
+      road less traveled.
+    actions:
+    - type: Link
+      label: Open the free molecule
+      url: /tools/free-molecule/
+    styles:
+      self:
+        textAlign: left
   styles:
     self:
       height: auto
