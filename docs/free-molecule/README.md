@@ -19,6 +19,8 @@ The user never marks anything. On load the page asks the Free Hive starter app o
 GET http://127.0.0.1:8765/api/skills
 ```
 
+Free Hive listens on 8765, or the first free port in 8766-8775. The page probes all of them and uses the first that answers `{"v":1,...}`; plan/install/connect/disconnect_all go to that same port.
+
 ```json
 {
   "v": 1,

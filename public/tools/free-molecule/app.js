@@ -4,10 +4,10 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { NUCLEUS, NUCLEUS_BONDS, GROUPS, ATOMS, BONDS, MISSIONS, DEMO_SKILLS } from "./data.js";
 import { planLocal, FIRST_STEP, DREAMS, pickDreams, splitIdeas, overlap, ACCOUNT, INSTALL } from "./plan.js";
 
-const HIVE_URL = "http://127.0.0.1:8765/api/skills"; // free hive starter app, on the user's own computer
-const HIVE_PLAN = "http://127.0.0.1:8765/api/plan";  // POST {text} -> {atoms:[ids], steps:{id:text}}
+// Free Hive runs on the user's own computer: 127.0.0.1:8765, or the next free port up to 8775.
+const HIVE_PORTS = Array.from({ length: 11 }, (_, i) => 8765 + i);
 const GOLD = "#ffd866";
-const HIVE = "http://127.0.0.1:8765";
+let HIVE = null; // found by fetchHive()
 const STUCK_DAYS = 3;
 const POLL_MS = 20000;
 const HIVE_PAGE = null; // set to the Free Hive starter kit download page once it is published
@@ -156,14 +156,23 @@ function computeLevels(s) {
   return L;
 }
 
+async function getSkills(base, ms) {
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), ms);
+    const r = await fetch(`${base}/api/skills`, { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) return null;
+    const j = await r.json(); return j && j.v === 1 && j.tools ? j : null;
+  } catch { return null; }
+}
 async function fetchHive() {
   if (params.has("demo")) return null;
-  try {
-    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 1500);
-    const r = await fetch(HIVE_URL, { signal: ctl.signal, cache: "no-store" });
-    if (!r.ok) return null;
-    const j = await r.json(); return j && j.tools ? j : null;
-  } catch { return null; }
+  if (HIVE) { const j = await getSkills(HIVE, 1500); if (j) return j; HIVE = null; }
+  // probe all ports at once; the lowest one that answers like Free Hive wins
+  const found = await Promise.all(HIVE_PORTS.map(p => getSkills(`http://127.0.0.1:${p}`, 1500)));
+  const i = found.findIndex(Boolean);
+  if (i < 0) return null;
+  HIVE = `http://127.0.0.1:${HIVE_PORTS[i]}`;
+  return found[i];
 }
 
 function apply(s, src, quiet) {
@@ -239,7 +248,7 @@ async function makePlan(text) {
   if (source === "live") {
     try {
       const ctl = new AbortController(); setTimeout(() => ctl.abort(), 20000);
-      const r = await fetch(HIVE_PLAN, { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      const r = await fetch(`${HIVE}/api/plan`, { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
       const j = r.ok ? await r.json() : null;
       const atoms = (j?.atoms || []).filter(id => byId[id]);
       if (atoms.length) plan = { atoms, steps: j.steps || {}, source: "free hive" };
@@ -307,6 +316,7 @@ function setupBlock(a) {
 }
 async function hiveAct(act, id) {
   try {
+    if (!HIVE) return toast("Free Hive isn't running.");
     const r = await fetch(`${HIVE}/api/${act}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ atom: id }) });
     const j = r.ok ? await r.json().catch(() => ({})) : null;
     if (!j) return toast("Free Hive said no. Check its window.");
