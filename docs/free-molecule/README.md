@@ -45,12 +45,24 @@ If Free Hive isn't running, the page shows a demo profile (`DEMO_SKILLS` in `dat
 the `OPTIONS` preflight with `Access-Control-Allow-Private-Network: true`, or Chrome blocks an https page
 from reading localhost.
 
-## Coach
+## Coach ("Hi, I'm Bob. Where would you like to go today?")
 
-- **Usual next step:** a neighbor of your most recent atom that isn't green yet, favouring the same cluster,
-  atoms already started, and atoms bonded to things you know. Drawn as a solid cyan path.
-- **Road less traveled:** a red atom in a cluster you haven't touched, at most two bonds away, preferring a
-  direct cross-cluster bond. Drawn as a dashed purple path.
+The loop is greet, guide, teach, learn, prod, reward. `plan.js` holds the possibility paths and the fallback planner.
+
+- **Greet + show what we can do:** with no goal yet, the coach shows 3-4 possibility paths (`DREAMS`) picked to fit
+  what the person already has, plus one wild card far from it. Each path cycles as a glowing gold route on the map;
+  hovering a card holds it. Each card shows a stretch badge (good first / real / big). They pick one or type their own.
+- **Their own words:** `POST http://127.0.0.1:8765/api/plan {"text": "..."}` -> `{"atoms": [ids in order], "steps": {"id": "first step text"}}`.
+  When Free Hive isn't running, `planLocal()` maps words to atoms.
+- **Guide + teach:** the coach leads with one card, "Our next step", for the first plan atom that isn't green, with
+  a 30-60 minute step (`FIRST_STEP`), what the tool is in plain words, and a link. Atoms already started get a harder
+  "stretch it" step. The plan list shows done / now / later.
+- **Learn:** `readPerson()` sets the voice and pace (gentle, steady, bold) from how much is green, how fast things
+  turn green, being stuck, and picking the wild card. Free Hive can override it with `"style"` in `/api/skills`.
+- **Prod:** after 4 days without activity (live only) a nudge; after 3 days on one step, a "Copy a help note" button
+  that writes a ready-to-paste note for a free AI chat.
+- **Reward:** atoms that turn green burst into sparks with a toast, and the coach keeps a "this week we turned N green" recap.
+- A side road (dashed purple) appears only right after a win, or always for bold people.
 
 ## Check it locally
 

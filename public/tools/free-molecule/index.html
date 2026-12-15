@@ -20,12 +20,7 @@ if (!/\/$|\.html$/.test(location.pathname)) document.write('<base href="' + loca
     <div class="sub">Free tools to learn and build anything. Every ball is a tool. Every stick is a way they work together.</div>
   </div>
   <div class="hdr-actions">
-    <label>Color by <select id="mode">
-      <option value="know">What you know</option>
-      <option value="area">Area</option>
-    </select></label>
     <input id="search" type="search" placeholder="Find a tool…" autocomplete="off">
-    <select id="mission"><option value="">Missions…</option></select>
     <button id="btnView" class="primary">Show everything</button>
   </div>
 </header>
@@ -41,7 +36,7 @@ if (!/\/$|\.html$/.test(location.pathname)) document.write('<base href="' + loca
 
   <aside id="side">
     <section id="coach" class="card">
-      <h2>Your coach</h2>
+      <h2>Bob, your coach</h2>
       <div id="coachBody">Loading…</div>
     </section>
     <section id="info" class="card" hidden>
@@ -56,8 +51,8 @@ if (!/\/$|\.html$/.test(location.pathname)) document.write('<base href="' + loca
       <h3>Works with</h3>
       <ul id="iBonds"></ul>
     </section>
-    <section class="card small">
-      <h3>How it knows</h3>
+    <details class="card small">
+      <summary>How does the map know what I know?</summary>
       <p>You never mark anything. The <b>free hive</b> starter app on your computer notices what you have installed, what you use,
         and the missions you finish, then this map updates by itself:
         <span class="k red">red</span> = new to you, <span class="k yel">yellow</span> = learning, <span class="k grn">green</span> = you know it.
@@ -65,7 +60,7 @@ if (!/\/$|\.html$/.test(location.pathname)) document.write('<base href="' + loca
       <p class="sub">Ask a parent before making accounts. Many sign-ups need you to be 13+, and some are 18+.
         Free tiers change; facts checked Dec 14, 2026.</p>
       <button id="btnDemo">▶ Play a demo month</button>
-    </section>
+    </details>
   </aside>
 </main>
 

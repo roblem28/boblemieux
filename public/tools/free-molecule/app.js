@@ -2,8 +2,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { NUCLEUS, NUCLEUS_BONDS, GROUPS, ATOMS, BONDS, MISSIONS, DEMO_SKILLS } from "./data.js";
+import { planLocal, FIRST_STEP, DREAMS, pickDreams } from "./plan.js";
 
 const HIVE_URL = "http://127.0.0.1:8765/api/skills"; // free hive starter app, on the user's own computer
+const HIVE_PLAN = "http://127.0.0.1:8765/api/plan";  // POST {text} -> {atoms:[ids], steps:{id:text}}
+const GOLD = "#ffd866";
+const STUCK_DAYS = 3;
 const POLL_MS = 20000;
 const HIVE_PAGE = null; // set to the Free Hive starter kit download page once it is published
 const LEVEL = [
@@ -170,7 +174,12 @@ function apply(s, src, quiet) {
   coach(changes);
   computeFocus();
   paint();
-  if (changes.length && !quiet) toast(changes.map(id => `${byId[id].name} turned ${["red", "yellow", "green"][L[id]]}`).join(" · "));
+  if (changes.length && !quiet) {
+    const greens = changes.filter(id => L[id] === 2);
+    toast(greens.length ? `Nice work! ${greens.map(id => byId[id].name).join(", ")} ${greens.length > 1 ? "are" : "is"} green now.`
+      : changes.map(id => `${byId[id].name} turned yellow`).join(" · "));
+    greens.forEach(celebrate);
+  }
   const pill = document.getElementById("source");
   pill.textContent = src === "live" ? "● live from your free hive" : "demo profile (free hive not running)";
   pill.className = "pill" + (src === "live" ? " live" : "");
@@ -210,6 +219,7 @@ function pickRoad(r, usual) {
   const known = g => ATOMS.filter(a => a.g === g && levels[a.id] >= 1).length;
   let best = null, bs = -1;
   for (const a of ATOMS) {
+    if (goal?.atoms?.includes(a.id)) continue;
     if (levels[a.id] !== 0 || a.g === byId[r].g || (usual && a.g === byId[usual].g)) continue;
     const p = bfsPath(r, a.id); if (!p || p.length > 3) continue;
     const s = (p.length === 2 ? 2 : 1) + (known(a.g) === 0 ? 2 : 0) + (a.g !== byId[p[1]].g ? 0.5 : 0);
@@ -217,31 +227,191 @@ function pickRoad(r, usual) {
   }
   return best;
 }
-let coachPaths = { usual: null, road: null };
+let coachPaths = { usual: null, road: null }, goal = null, goalPath = null, current = null;
+try { goal = JSON.parse(localStorage.getItem("freeMolecule.goal") || "null"); } catch {}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function saveGoal() { try { localStorage.setItem("freeMolecule.goal", JSON.stringify(goal)); } catch {} }
+
+async function makePlan(text) {
+  let plan = null;
+  if (source === "live") {
+    try {
+      const ctl = new AbortController(); setTimeout(() => ctl.abort(), 20000);
+      const r = await fetch(HIVE_PLAN, { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      const j = r.ok ? await r.json() : null;
+      const atoms = (j?.atoms || []).filter(id => byId[id]);
+      if (atoms.length) plan = { atoms, steps: j.steps || {}, source: "free hive" };
+    } catch {}
+  }
+  if (!plan) plan = { ...planLocal(text), steps: {} };
+  goal = { text, atoms: plan.atoms, steps: plan.steps, source: plan.source, set: Date.now(), stepSince: {} };
+  saveGoal(); coach([]); computeFocus(); paint();
+  if (current) { flyTo = pos[current].clone(); controls.autoRotate = false; }
+}
+
+// challenge: how far a path stretches past what they already know
+function stretch(newN) {
+  const greens = ATOMS.filter(a => levels[a.id] === 2).length;
+  const r = newN / Math.max(2, greens / 3);
+  return r <= 1 ? "Good first stretch" : r <= 2 ? "Real stretch" : "Big stretch";
+}
+function weekGreens() {
+  const t = skills.tools || {}, times = Object.values(t).map(x => Date.parse(x.last_used || "") || 0);
+  const newest = Math.max(0, ...times); if (!newest) return 0;
+  return ATOMS.filter(a => levels[a.id] === 2 && t[a.id]?.last_used && newest - Date.parse(t[a.id].last_used) < 7 * 864e5).length;
+}
+let showDreams = [], previewPath = null, previewI = 0, previewTimer = null, previewHeld = false;
+function chain(atoms) {
+  const out = [];
+  for (let i = 0; i < atoms.length; i++) {
+    const seg = i ? (bfsPath(atoms[i - 1], atoms[i]) || [atoms[i - 1], atoms[i]]) : [atoms[0]];
+    out.push(...(i ? seg.slice(1) : seg));
+  }
+  return out;
+}
+function previewDream(i, hold) {
+  if (!showDreams.length) return;
+  previewI = i % showDreams.length; previewHeld = previewHeld || hold;
+  previewPath = chain(showDreams[previewI].atoms);
+  document.querySelectorAll(".dream").forEach(n => n.classList.toggle("on", +n.dataset.i === previewI));
+  computeFocus(); paint(); drawPaths();
+  if (!previewTimer) previewTimer = setInterval(() => { if (!previewHeld) previewDream(previewI + 1, false); }, 4500);
+}
+function stopPreview() { clearInterval(previewTimer); previewTimer = null; previewPath = null; previewHeld = false; showDreams = []; }
+function startDream(d) {
+  stopPreview();
+  goal = { text: d.title, atoms: d.atoms.slice(), steps: {}, source: "path", wild: !!d.wild, set: Date.now(), stepSince: {} };
+  saveGoal(); coach([]); computeFocus(); paint();
+  if (current) { flyTo = pos[current].clone(); controls.autoRotate = false; }
+}
+
+// Everyone is different: read the person and set the coach's pace and voice.
+// Free Hive can send skills.style ("gentle" | "steady" | "bold") to override.
+function readPerson() {
+  if (["gentle", "steady", "bold"].includes(skills.style)) return skills.style;
+  const t = skills.tools || {}, greens = ATOMS.filter(a => levels[a.id] === 2).length;
+  const times = Object.values(t).map(x => Date.parse(x.last_used || "")).filter(Boolean).sort((a, b) => b - a);
+  const recentWins = times.filter(x => times[0] - x < 7 * 864e5).length;
+  const stuck = goal && current && goal.stepSince?.[current] && Date.now() - goal.stepSince[current] > STUCK_DAYS * 864e5;
+  if (stuck || greens < 5) return "gentle";
+  if (greens >= 14 || recentWins >= 3 || goal?.wild) return "bold";
+  return "steady";
+}
+const VOICE = {
+  gentle: { open: "No rush. Where would you like to go today?", sub: "Here are a couple of places we could start, nice and easy:", n: 3,
+            next: "When you're ready, here's a small first step:", tag: "Our next small step" },
+  steady: { open: "Where would you like to go today?", sub: "Here's what <b>we</b> can do from where you are now:", n: 4,
+            next: "Here's what we do next.", tag: "Our next step" },
+  bold:   { open: "You've got momentum. Where are we going next?", sub: "You're ready for bigger ones. Here's what <b>we</b> could pull off:", n: 4,
+            next: "Let's push it:", tag: "Let's do this now" },
+};
+
+// The coach leads: one goal in their words, then it says exactly what to do next and keeps the plan current.
 function coach(changes) {
   const el = document.getElementById("coachBody");
   const counts = [0, 0, 0]; ATOMS.forEach(a => counts[levels[a.id]]++);
   const bar = `<div class="prog">${[2, 1, 0].map(l => `<span style="width:${100 * counts[l] / ATOMS.length}%;background:${LEVEL[l].color}"></span>`).join("")}</div>
-    <div class="sub">${counts[2]} green · ${counts[1]} yellow · ${counts[0]} red, out of ${ATOMS.length} free tools</div>
-    <div class="sub">Nobody knows all of these. The map shows what you know plus your next 3; more open up as you go.</div>`;
+    <div class="sub">${counts[2]} green · ${counts[1]} yellow · ${counts[0]} red, out of ${ATOMS.length} free things. Nobody knows all of them.</div>
+    ${weekGreens() ? `<div class="recap">This week we turned <b>${weekGreens()}</b> ${weekGreens() === 1 ? "atom" : "atoms"} green.</div>` : ""}`;
   const r = recentAtom();
-  if (!r) {
-    coachPaths = { usual: null, road: null }; drawPaths();
-    el.innerHTML = `<p>Nothing yet, and that's fine. A good first atom is <b>Scratch</b> or <b>Khan Academy</b>: free, no install.</p>${bar}`;
-    return;
+  const ev = r ? (skills.tools?.[r]?.last_event || (levels[r] === 2 ? `got good at ${byId[r].name}` : `started ${byId[r].name}`)) : null;
+  const win = r && changes && changes.includes(r);
+  const ask = (q, ph) => `<form id="goalForm" class="ask"><label for="goal">${q}</label>
+      <div class="row"><input id="goal" maxlength="200" placeholder="${ph}" autocomplete="off"><button class="primary">Go</button></div></form>`;
+
+  // no goal yet: show what we can do together
+  if (!goal || !goal.atoms) {
+    coachPaths = { usual: null, road: null }; goalPath = null; current = null;
+    const V = VOICE[readPerson()];
+    let seen = false; try { seen = !!localStorage.getItem("freeMolecule.met"); localStorage.setItem("freeMolecule.met", "1"); } catch {}
+    const hello = seen ? "Welcome back." : "Hi, I'm Bob.";
+    const dreams = pickDreams(levels, V.n);
+    showDreams = dreams;
+    el.innerHTML = `<h3 class="hero">${hello} ${V.open}</h3>
+      <p class="sub">${ev ? `You ${esc(ev)}. ` : ""}${V.sub}</p>
+      <div class="dreams">${dreams.map((d, i) => {
+        const have = d.atoms.filter(id => levels[id] === 2), newN = d.atoms.filter(id => levels[id] < 2).length;
+        return `<div class="dream${d.wild ? " wild" : ""}" data-i="${i}">
+          <div class="t">${d.wild ? "Wild card · " : ""}${stretch(newN)}</div><b>${esc(d.title)}</b>
+          <div class="why">${esc(d.pitch)}</div>
+          <div class="meta">${have.length ? `You already have ${have.map(id => esc(byId[id].name)).join(", ")}.` : "A fresh start."} ${newN} new ${newN === 1 ? "thing" : "things"} to learn.</div>
+          <button class="primary go-dream" data-i="${i}">Let's go</button></div>`; }).join("")}</div>
+      ${ask("Or tell me where you want to go", "Say it your way: a game about my dog")}${bar}`;
+    el.querySelectorAll(".dream").forEach(n => {
+      n.onmouseenter = () => previewDream(+n.dataset.i, true);
+      n.onclick = e => { if (!e.target.classList.contains("go-dream")) { previewDream(+n.dataset.i, true); } };
+    });
+    el.querySelectorAll(".go-dream").forEach(btn => btn.onclick = () => startDream(dreams[+btn.dataset.i]));
+    wireAsk(); previewDream(0, false); return;
   }
-  const ev = skills.tools?.[r]?.last_event || (levels[r] === 2 ? `got good at ${byId[r].name}` : `started using ${byId[r].name}`);
-  const u = pickUsual(r), road = pickRoad(r, u);
-  coachPaths = { usual: u ? (bfsPath(r, u) || [r, u]) : null, road };
+  stopPreview();
+
+  const plan = goal.atoms;
+  if (!plan.length) {
+    goalPath = null; current = null; drawPaths();
+    el.innerHTML = `<p>I love it. Tell me a bit more about <b>"${esc(goal.text)}"</b>: what would it do, or what would people see? Then I'll map our route.</p>
+      ${ask("What would you like to do?", goal.text)}${bar}`;
+    wireAsk(); return;
+  }
+
+  // chain the plan across the molecule
+  goalPath = chain(plan);
+  const prev = current;
+  current = plan.find(id => levels[id] < 2) || null;
+  if (current) { goal.stepSince = goal.stepSince || {}; if (!goal.stepSince[current]) { goal.stepSince[current] = Date.now(); saveGoal(); } }
+  const doneN = plan.filter(id => levels[id] === 2).length;
+
+  const list = plan.map(id => {
+    const lv = levels[id], mark = lv === 2 ? "✓" : id === current ? "▶" : "·";
+    return `<li class="${id === current ? "now" : lv === 2 ? "done" : ""}" data-id="${id}"><span class="dot" style="background:${LEVEL[lv].color}"></span>${mark} ${esc(byId[id].name)}</li>`;
+  }).join("");
+
+  let lead;
+  if (!current) {
+    coachPaths = { usual: null, road: null };
+    lead = `<div class="now-card done"><div class="t">We made it</div><b>You have everything "${esc(goal.text)}" needs.</b>
+      <div class="why">Finish it and show someone. Then pick where we go next.</div></div><button id="btnNext" class="primary">Where to next?</button>`;
+  } else {
+    const a = byId[current];
+    const stepTxt = goal.steps?.[current] || (levels[current] === 1
+      ? `You've started ${a.name}. Stretch it: add one idea of your own that the tutorial didn't cover.`
+      : FIRST_STEP[current] || `Open ${a.name} and do its first beginner tutorial.`);
+    const days = (Date.now() - goal.stepSince[current]) / 864e5;
+    const stuck = days >= STUCK_DAYS;
+    const lastT = Math.max(0, ...Object.values(skills.tools || {}).map(x => Date.parse(x.last_used || "") || 0));
+    const idle = source === "live" && lastT ? (Date.now() - lastT) / 864e5 : 0;
+    // occasional aside: only right after a win
+    const base = [...plan].reverse().find(id => levels[id] === 2) || current;
+    const road = win || readPerson() === "bold" ? pickRoad(base, current) : null;
+    coachPaths = { usual: null, road };
+    lead = `${win ? `<p>You ${esc(ev)}. That moves you ${doneN} of ${plan.length} along.</p>` : prev && prev !== current ? `<p>${esc(byId[prev].name)} is done. On to the next one.</p>` : `<p>${doneN ? `We're ${doneN} of ${plan.length} of the way there. ` : ""}${VOICE[readPerson()].next}</p>`}
+      <div class="now-card" data-to="${current}"><div class="t">${VOICE[readPerson()].tag}</div><b>${esc(stepTxt)}</b>
+        <div class="teach"><b>What it is:</b> ${esc(a.what)}</div>
+        <div class="why">${esc(a.free)}${a.age ? ` Sign-up: ${esc(a.age)}.` : ""}</div>
+        <a class="go" href="${a.url}" target="_blank" rel="noopener">Open ${esc(a.name)} ↗</a></div>
+      ${idle >= 4 && !stuck ? `<div class="stuck">It's been ${Math.floor(idle)} days since we last worked on this. Even 10 minutes today keeps us moving.</div>` : ""}
+      ${stuck ? `<div class="stuck"><b>We've been on this one ${Math.floor(days)} days.</b> That's normal, and we'll get past it.
+        <button id="btnStuck">Copy a help note</button> and paste it into a free AI chat, or ask a mentor.</div>`
+        : `<button id="btnStuck" class="link">I'm stuck</button>`}
+      ${road ? `<div class="aside"><span class="t">Side road, if you're curious</span> ${esc(byId[road.at(-1)].name)}: ${esc(bt(road.at(-2), road.at(-1)))}.</div>` : ""}`;
+  }
+  el.innerHTML = `<div class="goal"><span class="sub">Where we're going</span> <b>${esc(goal.text)}</b> <button id="btnNewGoal" class="link">change</button></div>
+    <ol class="plan">${list}</ol>${lead}${bar}`;
   drawPaths();
-  const step = (cls, title, path, why) => `<div class="step ${cls}" data-to="${path[path.length - 1]}">
-      <div class="t">${title}</div><b>${path.slice(1).map(id => byId[id].name).join(" → ")}</b>
-      <div class="why">${why}</div></div>`;
-  el.innerHTML = `<p>You ${ev}. Nice.</p>
-    ${u ? step("usual", "Usual next step", coachPaths.usual, bt(coachPaths.usual.at(-2), u) + (levels[u] === 1 ? " You've already started this one." : "")) : ""}
-    ${road ? step("road", "Road less traveled", road, bt(road.at(-2), road.at(-1)) + ". Fewer people go this way, and that can make all the difference.") : ""}
-    ${bar}`;
-  el.querySelectorAll(".step").forEach(s => s.onclick = () => select(s.dataset.to, true));
+  el.querySelectorAll(".plan li, .now-card[data-to]").forEach(n => n.onclick = e => { if (e.target.tagName !== "A") select(n.dataset.id || n.dataset.to, true); });
+  const nx = document.getElementById("btnNext"); if (nx) nx.onclick = () => { goal = null; saveGoal(); coach([]); };
+  const ng = document.getElementById("btnNewGoal"); if (ng) ng.onclick = () => { goal = null; saveGoal(); coach([]); computeFocus(); paint(); };
+  const sb = document.getElementById("btnStuck"); if (sb) sb.onclick = () => {
+    const a = byId[current];
+    const note = `I'm in 7th grade and learning ${a.name}. My goal: ${goal.text}. I'm trying to: ${goal.steps?.[current] || FIRST_STEP[current] || "get started"}. ` +
+      `Here's what happens / the error I see: [paste it here]. Explain the fix in simple steps.`;
+    navigator.clipboard?.writeText(note).then(() => toast("Help note copied. Paste it into Claude, ChatGPT or Gemini."), () => toast(note));
+  };
+  wireAsk();
+}
+function wireAsk() {
+  const f = document.getElementById("goalForm"); if (!f) return;
+  f.onsubmit = e => { e.preventDefault(); const t = document.getElementById("goal").value.trim(); if (t) makePlan(t); };
 }
 
 // ---------- painting ----------
@@ -256,7 +426,7 @@ function computeFocus() {
   while (q.length) { const c = q.shift(); for (const n of nbrs[c]) if (!(n in dist)) { dist[n] = dist[c] + 1; q.push(n); } }
   const next = ATOMS.map(a => a.id).filter(id => levels[id] < 2 && id in dist)
     .sort((x, y) => dist[x] - dist[y] || levels[y] - levels[x] || knownNbrs(y) - knownNbrs(x)).slice(0, 3);
-  nextSet = new Set([...green, ...next, ...(coachPaths.usual || []), ...(coachPaths.road || []), ...opened]);
+  nextSet = new Set([...green, ...(goalPath || previewPath || next), ...(coachPaths.usual || []), ...(coachPaths.road || []), ...opened]);
 }
 const isShown = id => id === NUCLEUS.id || view === "all" || nextSet.has(id) || (focusSet && focusSet.has(id)) || id === selected;
 function bondLook() {
@@ -293,8 +463,8 @@ function legend() {
   const items = mode === "know"
     ? LEVEL.map(l => `<div><i style="background:${l.color}"></i>${l.name}</div>`).join("")
     : gIds.map(g => `<div><i style="background:${GROUPS[g].color}"></i>${GROUPS[g].name}</div>`).join("");
-  L.innerHTML = items + `<div><i class="ln" style="background:${ACC}"></i>Usual next step</div>
-    <div><i class="ln" style="background:${ROAD}"></i>Road less traveled</div>`;
+  L.innerHTML = items + `<div><i class="ln" style="background:${GOLD}"></i>Your path</div>
+    <div><i class="ln" style="background:${ROAD}"></i>Side road</div>`;
 }
 function drawPaths(extra) {
   lit.clear();
@@ -311,7 +481,11 @@ function drawPaths(extra) {
     }
   };
   if (extra) add(extra, ACC, 0.13);
-  else { add(coachPaths.usual, ACC, 0.13); add(coachPaths.road, ROAD, 0.12, true); }
+  else {
+    add(goalPath || previewPath, GOLD, previewPath && !goalPath ? 0.15 : 0.12); add(coachPaths.usual, ACC, 0.13); add(coachPaths.road, ROAD, 0.12, true);
+    if (current) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.08, 10, 40), new THREE.MeshBasicMaterial({ color: GOLD }));
+      ring.position.copy(pos[current]); ring.userData.spin = true; lit.add(ring); }
+  }
 }
 
 // ---------- selection + info card ----------
@@ -389,14 +563,14 @@ document.getElementById("btnView").onclick = () => {
   view = view === "all" ? "focus" : "all"; opened.clear(); computeFocus(); paint();
   if (view === "focus") { flyTo = new THREE.Vector3(); }
 };
-document.getElementById("mode").onchange = e => { mode = e.target.value; paint(); if (selected) select(selected); };
+(document.getElementById("mode") || {}).onchange = e => { mode = e.target.value; paint(); if (selected) select(selected); };
 document.getElementById("search").oninput = e => {
   const q = e.target.value.trim().toLowerCase();
   for (const a of ATOMS) labelEl[a.id].classList.toggle("hit", !!q && a.name.toLowerCase().includes(q));
   const m = q && ATOMS.find(a => a.name.toLowerCase().includes(q));
   if (m) select(m.id, true);
 };
-const msel = document.getElementById("mission");
+const msel = document.getElementById("mission") || document.createElement("select"); // missions menu retired: the coach leads now
 MISSIONS.forEach(m => msel.add(new Option(m.name, m.id)));
 msel.onchange = () => {
   const m = MISSIONS.find(x => x.id === msel.value);
@@ -414,18 +588,36 @@ function toast(msg) {
   clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3500);
 }
 
+// reward: a burst of sparks from an atom that just turned green
+const bursts = [];
+function celebrate(id) {
+  const n = 90, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), vel = [];
+  for (let i = 0; i < n; i++) { p.set([pos[id].x, pos[id].y, pos[id].z], i * 3); vel.push(new THREE.Vector3().randomDirection().multiplyScalar(0.05 + Math.random() * 0.12)); }
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: [0x3fb950, 0xffd866, 0x39c5cf][bursts.length % 3], size: 0.35, transparent: true }));
+  scene.add(pts); bursts.push({ pts, vel, t: 0 });
+}
+function stepBursts() {
+  for (let k = bursts.length - 1; k >= 0; k--) {
+    const b = bursts[k], a = b.pts.geometry.attributes.position; b.t++;
+    for (let i = 0; i < b.vel.length; i++) { a.array[i * 3] += b.vel[i].x; a.array[i * 3 + 1] += b.vel[i].y; a.array[i * 3 + 2] += b.vel[i].z; b.vel[i].multiplyScalar(0.97); }
+    a.needsUpdate = true; b.pts.material.opacity = Math.max(0, 1 - b.t / 90);
+    if (b.t > 90) { scene.remove(b.pts); bursts.splice(k, 1); }
+  }
+}
+
 // ---------- demo month ----------
 const DEMO_STEPS = [
-  s => { Object.assign(s.tools.godot, { uses: 12, last_used: "2026-12-15T18:00:00Z", last_event: "built your first Godot level" }); },
-  s => { s.tools.ghpages = { connected: true, uses: 1, last_used: "2026-12-16T18:00:00Z", last_event: "put your game on GitHub Pages" }; },
-  s => { s.missions_done.push("game3d"); s.tools.itch = { connected: true, uses: 1, last_used: "2026-12-17T18:00:00Z", last_event: "finished the mission \"Make a 3D game and put it online\"" }; },
-  s => { s.tools.arduino = { installed: true, uses: 2, last_used: "2026-12-18T18:00:00Z", last_event: "took the road less traveled and wired up an Arduino" }; },
-  s => { Object.assign(s.tools.python, { quiz: 0.85, last_used: "2026-12-19T18:00:00Z", last_event: "passed a Python check-in" }); },
-];
+  s => { Object.assign(s.tools.audacity, { uses: 10, last_used: "2026-12-15T18:00:00Z", last_event: "recorded your dog's bark and two more sound effects" }); },
+  s => { Object.assign(s.tools.godot, { uses: 12, last_used: "2026-12-16T18:00:00Z", last_event: "got your dog running and jumping in Godot" }); },
+  s => { s.missions_done.push("game3d"); s.tools.itch = { connected: true, uses: 1, last_used: "2026-12-17T18:00:00Z", last_event: "put your dog game on itch.io" }; },
+]
 let demoTimer = null;
 document.getElementById("btnDemo").onclick = e => {
   if (demoTimer) return;
-  const s = structuredClone(DEMO_SKILLS); apply(s, "demo", true);
+  const s = structuredClone(DEMO_SKILLS);
+  if (!goal) { stopPreview(); goal = { text: DREAMS.find(d => d.id === "game").title, atoms: DREAMS.find(d => d.id === "game").atoms.slice(), steps: {}, set: Date.now(), stepSince: {} }; saveGoal(); }
+  apply(s, "demo", true);
   let i = 0; e.target.disabled = true;
   demoTimer = setInterval(() => {
     if (i >= DEMO_STEPS.length) { clearInterval(demoTimer); demoTimer = null; e.target.disabled = false; return; }
@@ -438,16 +630,18 @@ const v = new THREE.Vector3();
 function frame() {
   if (flyTo) { controls.target.lerp(flyTo, 0.08); if (controls.target.distanceTo(flyTo) < 0.02) flyTo = null; }
   controls.update();
+  for (const o of lit.children) if (o.userData.spin) o.quaternion.copy(camera.quaternion);
+  stepBursts();
   renderer.render(scene, camera);
   const w = stage.clientWidth, h = stage.clientHeight;
-  const onPath = new Set([...(coachPaths.usual || []), ...(coachPaths.road || [])]);
+  const onPath = new Set([...(coachPaths.usual || []), ...(coachPaths.road || []), ...(goal?.atoms || []), ...(!goal && showDreams[previewI] ? showDreams[previewI].atoms : [])]);
   // candidates: [priority, element, world position, lift]; lower priority wins a spot
   const cand = [];
   for (const id in labelEl) {
     const el = labelEl[id];
     if (!isShown(id) || (focusSet && !focusSet.has(id) && id !== NUCLEUS.id)) { el.style.display = "none"; continue; }
     const d = camera.position.distanceTo(pos[id]);
-    const star = id === selected || id === hovered;
+    const star = id === selected || id === hovered || id === current;
     const show = star || id === NUCLEUS.id || onPath.has(id) || view === "focus" || focusSet || d < 38 || el.classList.contains("hit");
     if (!show) { el.style.display = "none"; continue; }
     cand.push([star ? 0 : id === NUCLEUS.id ? 1 : onPath.has(id) ? 2 : 4 + d / 1000, el, pos[id], id === NUCLEUS.id ? 2.0 : 0.95]);
@@ -484,6 +678,7 @@ function frame() {
   } else {
     prevLevels = null; // demo never compares against a real past
     apply(structuredClone(DEMO_SKILLS), "demo", true);
+    if (current) flyTo = pos[current].clone();
   }
   const sel = params.get("tool"); if (sel && byId[sel]) select(sel, true);
   window.__mol = { levels: () => levels, coachPaths: () => coachPaths, select, ATOMS, BONDS };

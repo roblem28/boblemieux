@@ -82,3 +82,46 @@ a.go { display:inline-block; margin-top:8px; color:#04161a; background:var(--acc
   text-transform:uppercase; text-shadow:0 0 6px #000, 0 0 2px #000; white-space:nowrap; }
 [hidden] { display:none !important; }
 @media (max-width: 820px) { #legend div:nth-child(n+4) { display:none; } }
+/* coach that leads */
+.ask label { display:block; font-weight:700; font-size:15px; margin:6px 0 6px; }
+.ask .row { display:flex; gap:6px; }
+.ask input { flex:1; min-width:0; padding:7px 10px; }
+.goal { margin:0 0 6px; }
+.goal b { color:#ffd866; }
+button.link { background:none; border:0; color:var(--acc); padding:0 4px; text-decoration:underline; cursor:pointer; font-size:12px; }
+ol.plan { list-style:none; margin:6px 0 8px; padding:0; display:flex; flex-wrap:wrap; gap:4px 10px; }
+ol.plan li { cursor:pointer; font-size:12px; color:var(--mut); display:flex; align-items:center; gap:4px; }
+ol.plan li .dot { width:9px; height:9px; }
+ol.plan li.now { color:#ffd866; font-weight:700; }
+ol.plan li.done { color:var(--fg); }
+.now-card { border:2px solid #ffd866; border-radius:10px; padding:9px 11px; margin:8px 0; cursor:pointer; background:#1d1a0f; }
+.now-card .t { font-size:11px; text-transform:uppercase; letter-spacing:1px; font-weight:800; color:#ffd866; }
+.now-card b { display:block; font-size:15px; margin:3px 0 4px; }
+.now-card .why { color:var(--mut); font-size:12px; }
+.now-card.done { border-color:var(--grn); background:#0f1d12; }
+.now-card.done .t { color:var(--grn); }
+.stuck { border:1px solid var(--yel); border-radius:8px; padding:7px 9px; margin:6px 0; font-size:13px; }
+.aside { border:1px dashed var(--road); border-radius:8px; padding:6px 9px; margin:6px 0; font-size:12px; color:var(--mut); }
+.aside .t { color:var(--road); font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:.8px; display:block; }
+h3.hero { margin:2px 0 4px; font-size:20px; text-transform:none; letter-spacing:0; color:var(--fg); }
+.dreams { display:flex; flex-direction:column; gap:8px; margin:8px 0; }
+.dream { border:1px solid var(--line); border-radius:10px; padding:9px 11px; cursor:pointer; transition:border-color .2s, background .2s; }
+.dream b { display:block; font-size:15px; }
+.dream .why { color:var(--fg); font-size:13px; margin:3px 0; }
+.dream .meta { color:var(--mut); font-size:12px; margin-bottom:6px; }
+.dream.on { border-color:#ffd866; background:#1d1a0f; }
+.dream.wild { border-style:dashed; border-color:var(--road); }
+.dream.wild.on { border-style:solid; }
+.dream .t { color:var(--road); font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:1px; }
+.teach { font-size:13px; margin:2px 0 4px; }
+.teach b { color:#ffd866; font-weight:600; }
+.recap { margin-top:6px; font-size:13px; color:var(--grn); }
+details.card summary { cursor:pointer; color:var(--mut); font-size:13px; }
+details.card[open] summary { margin-bottom:6px; }
+.dream .t { color:#ffd866; }
+.dream.wild .t { color:var(--road); }
+@media (max-width: 820px) {
+  main { grid-template-rows:46vh auto; }
+  h3.hero { font-size:18px; }
+}
+.now-card .teach b { display:inline; font-size:13px; margin:0; }
