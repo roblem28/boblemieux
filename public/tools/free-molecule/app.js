@@ -31,7 +31,7 @@ function fib(n, r, i) {
   return new THREE.Vector3(Math.cos(th) * rad * r, y * r, Math.sin(th) * rad * r);
 }
 const gIds = Object.keys(GROUPS);
-const gCenter = Object.fromEntries(gIds.map((g, i) => [g, fib(gIds.length, 21, i)]));
+const gCenter = Object.fromEntries(gIds.map((g, i) => [g, fib(gIds.length, 30, i)]));
 const pos = {};
 for (const g of gIds) {
   const members = ATOMS.filter(a => a.g === g);
@@ -55,7 +55,7 @@ for (const g of gIds) {
     }
     for (const id of ids) {
       d.subVectors(gCenter[byId[id].g], pos[id]); f[id].addScaledVector(d, 0.06);
-      const r = pos[id].length(); if (r < 7) f[id].addScaledVector(pos[id], (7 - r) / Math.max(r, 0.1) * 0.2); // keep the nucleus clear
+      const r = pos[id].length(); if (r < 10) f[id].addScaledVector(pos[id], (10 - r) / Math.max(r, 0.1) * 0.2); // keep the nucleus clear
       pos[id].addScaledVector(f[id].clampLength(0, 0.4), 1);
     }
   }
@@ -66,10 +66,10 @@ const canvas = document.getElementById("c3d"), stage = document.getElementById("
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene(); scene.background = new THREE.Color("#0d1117");
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500); camera.position.set(0, 10, 66);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500); camera.position.set(0, 12, 92);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.autoRotate = !params.has("still"); controls.autoRotateSpeed = 0.5;
-controls.minDistance = 6; controls.maxDistance = 110;
+controls.minDistance = 6; controls.maxDistance = 170;
 scene.add(new THREE.AmbientLight(0xffffff, 0.55));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(10, 20, 15); scene.add(sun);
 const rim = new THREE.DirectionalLight(0x39c5cf, 0.5); rim.position.set(-15, -5, -10); scene.add(rim);
@@ -94,7 +94,7 @@ function stick(a, b, r, mat) {
   return m;
 }
 const bondMat = new THREE.MeshStandardMaterial({ color: "#3a4a60", roughness: 0.6, transparent: true, opacity: 0.85 });
-const bondMesh = BONDS.map(([a, b]) => { const m = stick(a, b, 0.06, bondMat); m.userData.ab = [a, b]; scene.add(m); return m; });
+const bondMesh = BONDS.map(([a, b]) => { const m = stick(a, b, 0.06, bondMat.clone()); m.userData.ab = [a, b]; scene.add(m); return m; });
 const lit = new THREE.Group(); scene.add(lit);
 
 // nucleus: Free Hive at the center, spokes to every cluster, bonds to the tools it runs on
@@ -106,22 +106,31 @@ scene.add(nGlow);
 { const el = document.createElement("div"); el.className = "lab nuc"; el.textContent = "FREE HIVE";
   el.onclick = () => select(NUCLEUS.id, true); labels.appendChild(el); labelEl[NUCLEUS.id] = el; }
 const spokeMat = new THREE.MeshBasicMaterial({ color: "#39c5cf", transparent: true, opacity: 0.10 });
-for (const g of gIds) { pos["g:" + g] = gCenter[g]; scene.add(stick(NUCLEUS.id, "g:" + g, 0.05, spokeMat)); }
+const spoke = {};
+for (const g of gIds) { pos["g:" + g] = gCenter[g]; spoke[g] = stick(NUCLEUS.id, "g:" + g, 0.05, spokeMat); scene.add(spoke[g]); }
 const nBondMat = new THREE.MeshBasicMaterial({ color: "#39c5cf", transparent: true, opacity: 0.45 });
-for (const [id] of NUCLEUS_BONDS) scene.add(stick(NUCLEUS.id, id, 0.05, nBondMat));
+const nBond = {};
+for (const [id] of NUCLEUS_BONDS) { nBond[id] = stick(NUCLEUS.id, id, 0.05, nBondMat); scene.add(nBond[id]); }
 const clabEl = {};
 for (const g of gIds) {
   const el = document.createElement("div"); el.className = "clab"; el.textContent = GROUPS[g].name;
   el.style.color = GROUPS[g].color; labels.appendChild(el); clabEl[g] = el;
 }
 const nucBondText = Object.fromEntries(NUCLEUS_BONDS);
+const clusterLabelPos = {};
+for (const g of gIds) {
+  const ms = ATOMS.filter(a => a.g === g), c = new THREE.Vector3();
+  ms.forEach(a => c.add(pos[a.id])); c.divideScalar(ms.length);
+  const far = Math.max(...ms.map(a => pos[a.id].distanceTo(c)));
+  clusterLabelPos[g] = c.clone().add(c.clone().normalize().multiplyScalar(far + 1.5));
+}
 
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
-if (camera.aspect < 1) camera.position.setLength(66 / Math.max(camera.aspect, 0.45) * 0.8); // portrait phones: back up so the whole molecule fits
+if (camera.aspect < 1) camera.position.setLength(92 / Math.max(camera.aspect, 0.45) * 0.8); // portrait phones: back up so the whole molecule fits
 
 // ---------- skills -> levels ----------
 let skills = null, levels = {}, source = "demo", prevLevels = null;
@@ -158,8 +167,9 @@ function apply(s, src, quiet) {
   const changes = prevLevels ? ATOMS.filter(a => L[a.id] > (prevLevels[a.id] ?? 0)).map(a => a.id) : [];
   prevLevels = levels = L;
   try { localStorage.setItem("freeMolecule.levels", JSON.stringify(L)); } catch {}
-  paint();
   coach(changes);
+  computeFocus();
+  paint();
   if (changes.length && !quiet) toast(changes.map(id => `${byId[id].name} turned ${["red", "yellow", "green"][L[id]]}`).join(" · "));
   const pill = document.getElementById("source");
   pill.textContent = src === "live" ? "● live from your free hive" : "demo profile (free hive not running)";
@@ -212,7 +222,8 @@ function coach(changes) {
   const el = document.getElementById("coachBody");
   const counts = [0, 0, 0]; ATOMS.forEach(a => counts[levels[a.id]]++);
   const bar = `<div class="prog">${[2, 1, 0].map(l => `<span style="width:${100 * counts[l] / ATOMS.length}%;background:${LEVEL[l].color}"></span>`).join("")}</div>
-    <div class="sub">${counts[2]} green · ${counts[1]} yellow · ${counts[0]} red, out of ${ATOMS.length} free tools</div>`;
+    <div class="sub">${counts[2]} green · ${counts[1]} yellow · ${counts[0]} red, out of ${ATOMS.length} free tools</div>
+    <div class="sub">Nobody knows all of these. The map shows what you know plus your next 3; more open up as you go.</div>`;
   const r = recentAtom();
   if (!r) {
     coachPaths = { usual: null, road: null }; drawPaths();
@@ -234,20 +245,48 @@ function coach(changes) {
 }
 
 // ---------- painting ----------
-let mode = "know", selected = null, focusSet = null;
+let mode = "know", selected = null, focusSet = null, hovered = null;
+let view = params.has("all") ? "all" : "focus", nextSet = new Set(), opened = new Set();
+// "Just my next 3": green atoms, the 3 closest atoms that aren't green yet, and the coach's two paths.
+function computeFocus() {
+  const green = ATOMS.filter(a => levels[a.id] === 2).map(a => a.id);
+  const dist = {}, q = [];
+  for (const id of green) { dist[id] = 0; q.push(id); }
+  if (!q.length) for (const id of ["scratch", "khan"]) { dist[id] = 1; q.push(id); }
+  while (q.length) { const c = q.shift(); for (const n of nbrs[c]) if (!(n in dist)) { dist[n] = dist[c] + 1; q.push(n); } }
+  const next = ATOMS.map(a => a.id).filter(id => levels[id] < 2 && id in dist)
+    .sort((x, y) => dist[x] - dist[y] || levels[y] - levels[x] || knownNbrs(y) - knownNbrs(x)).slice(0, 3);
+  nextSet = new Set([...green, ...next, ...(coachPaths.usual || []), ...(coachPaths.road || []), ...opened]);
+}
+const isShown = id => id === NUCLEUS.id || view === "all" || nextSet.has(id) || (focusSet && focusSet.has(id)) || id === selected;
+function bondLook() {
+  const hl = hovered || selected;
+  for (const b of bondMesh) {
+    const [a, c] = b.userData.ab;
+    b.visible = isShown(a) && isShown(c) && (!focusSet || (focusSet.has(a) && focusSet.has(c)));
+    const touch = hl && (a === hl || c === hl);
+    b.material.opacity = touch ? 0.95 : hl ? 0.05 : view === "all" ? 0.16 : 0.55;
+    b.material.color.set(touch ? "#9fe8ee" : "#3a4a60");
+  }
+  for (const g of gIds) spoke[g].visible = ATOMS.some(a => a.g === g && isShown(a.id));
+  for (const id in nBond) nBond[id].visible = isShown(id);
+}
 function atomColor(id) { return mode === "know" ? LEVEL[levels[id] ?? 0].color : GROUPS[byId[id].g].color; }
 function paint() {
   for (const a of ATOMS) {
     const c = new THREE.Color(atomColor(a.id)), m = mesh[a.id].material;
     m.color.copy(c); m.emissive.copy(c).multiplyScalar(0.25);
-    const dim = focusSet && !focusSet.has(a.id);
+    const dim = focusSet && !focusSet.has(a.id), shown = isShown(a.id);
+    mesh[a.id].visible = shown;
     m.transparent = !!dim; m.opacity = dim ? 0.18 : 1;
-    halo[a.id].visible = !dim; halo[a.id].material.opacity = a.id === selected ? 0.55 : 0.22;
+    halo[a.id].visible = shown && !dim; halo[a.id].material.opacity = a.id === selected ? 0.55 : 0.22;
     halo[a.id].material.color.set(a.id === selected ? "#ffffff" : GROUPS[a.g].color);
     labelEl[a.id].classList.toggle("dim", !!dim);
   }
-  for (const b of bondMesh) b.visible = !focusSet || (focusSet.has(b.userData.ab[0]) && focusSet.has(b.userData.ab[1]));
+  bondLook();
   legend();
+  const bv = document.getElementById("btnView");
+  bv.textContent = view === "all" ? "Just my next 3" : `Show everything (${ATOMS.length})`;
 }
 function legend() {
   const L = document.getElementById("legend");
@@ -282,6 +321,7 @@ function select(id, fly) {
   const a = id === NUCLEUS.id ? { ...NUCLEUS, g: null, url: "#", age: null } : byId[id], card = document.getElementById("info");
   if (!a) { card.hidden = true; paint(); return; }
   if (id === NUCLEUS.id) return selectNucleus(card, fly);
+  if (view === "focus" && !nextSet.has(id)) { opened.add(id); nextSet.add(id); }
   card.hidden = false;
   document.getElementById("iDot").style.background = GROUPS[a.g].color;
   document.getElementById("iName").textContent = a.name;
@@ -326,16 +366,29 @@ function selectNucleus(card, fly) {
 // click vs drag
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
 canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; controls.autoRotate = false; });
+canvas.addEventListener("pointermove", e => {
+  if (e.buttons) return;
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(Object.values(mesh).filter(m => m.visible))[0];
+  const id = hit ? hit.object.userData.id : null;
+  if (id !== hovered) { hovered = id; canvas.style.cursor = id ? "pointer" : ""; bondLook(); }
+});
 canvas.addEventListener("pointerup", e => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(Object.values(mesh))[0];
+  const hit = ray.intersectObjects(Object.values(mesh).filter(m => m.visible))[0];
   if (hit) select(hit.object.userData.id, false);
 });
 
 // mode, search, missions
+document.getElementById("btnView").onclick = () => {
+  view = view === "all" ? "focus" : "all"; opened.clear(); computeFocus(); paint();
+  if (view === "focus") { flyTo = new THREE.Vector3(); }
+};
 document.getElementById("mode").onchange = e => { mode = e.target.value; paint(); if (selected) select(selected); };
 document.getElementById("search").oninput = e => {
   const q = e.target.value.trim().toLowerCase();
@@ -388,20 +441,36 @@ function frame() {
   renderer.render(scene, camera);
   const w = stage.clientWidth, h = stage.clientHeight;
   const onPath = new Set([...(coachPaths.usual || []), ...(coachPaths.road || [])]);
-  const place = (el, p, dy, op) => {
-    v.copy(p); v.y += dy; v.project(camera);
-    if (v.z > 1) { el.style.display = "none"; return; }
-    el.style.display = "";
-    el.style.transform = `translate(-50%,-100%) translate(${(v.x + 1) / 2 * w}px,${(1 - v.y) / 2 * h}px)`;
-    if (op !== undefined) el.style.opacity = op;
-  };
+  // candidates: [priority, element, world position, lift]; lower priority wins a spot
+  const cand = [];
   for (const id in labelEl) {
+    const el = labelEl[id];
+    if (!isShown(id) || (focusSet && !focusSet.has(id) && id !== NUCLEUS.id)) { el.style.display = "none"; continue; }
     const d = camera.position.distanceTo(pos[id]);
-    const keep = id === selected || onPath.has(id) || id === NUCLEUS.id;
-    const op = labelEl[id].classList.contains("dim") ? 0.2 : keep ? 1 : Math.max(0.12, Math.min(1, (78 - d) / 26));
-    place(labelEl[id], pos[id], id === NUCLEUS.id ? 2.0 : 0.95, op);
+    const star = id === selected || id === hovered;
+    const show = star || id === NUCLEUS.id || onPath.has(id) || view === "focus" || focusSet || d < 38 || el.classList.contains("hit");
+    if (!show) { el.style.display = "none"; continue; }
+    cand.push([star ? 0 : id === NUCLEUS.id ? 1 : onPath.has(id) ? 2 : 4 + d / 1000, el, pos[id], id === NUCLEUS.id ? 2.0 : 0.95]);
   }
-  for (const g in clabEl) place(clabEl[g], gCenter[g].clone().multiplyScalar(1.28), 0, focusSet ? 0.15 : 0.85);
+  for (const g in clabEl) {
+    const el = clabEl[g];
+    if (!ATOMS.some(a => a.g === g && isShown(a.id))) { el.style.display = "none"; continue; }
+    cand.push([view === "focus" ? 5 : 3, el, clusterLabelPos[g], 0]);
+  }
+  cand.sort((a, b) => a[0] - b[0]);
+  const placed = [];
+  for (const [, el, p, dy] of cand) {
+    v.copy(p); v.y += dy; v.project(camera);
+    if (v.z > 1) { el.style.display = "none"; continue; }
+    const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+    el.style.display = "";
+    const bw = el.offsetWidth || 60, bh = el.offsetHeight || 14;
+    const box = [x - bw / 2 - 2, y - bh - 1, x + bw / 2 + 2, y + 1];
+    if (placed.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) { el.style.display = "none"; continue; }
+    placed.push(box);
+    el.style.transform = `translate(-50%,-100%) translate(${x}px,${y}px)`;
+    el.style.opacity = 1;
+  }
   requestAnimationFrame(frame);
 }
 
