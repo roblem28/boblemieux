@@ -39,6 +39,12 @@ if (!/\/$|\.html$/.test(location.pathname)) document.write('<base href="' + loca
       <h2>Bob, your coach</h2>
       <div id="coachBody">Loading…</div>
     </section>
+    <section id="ideas" class="card">
+      <h2>Idea cloud</h2>
+      <form id="ideaForm"><textarea id="ideaText" rows="2" placeholder="Got ideas? Dump them all here, as many as you like. I'll sort them."></textarea>
+        <button class="primary">Catch them</button></form>
+      <div id="ideaBody"></div>
+    </section>
     <section id="info" class="card" hidden>
       <div class="ih"><span id="iDot" class="dot"></span><h2 id="iName"></h2><button id="iClose" title="Close (Esc)">×</button></div>
       <div id="iArea" class="sub"></div>

@@ -54,6 +54,7 @@ The loop is greet, guide, teach, learn, prod, reward. `plan.js` holds the possib
   hovering a card holds it. Each card shows a stretch badge (good first / real / big). They pick one or type their own.
 - **Their own words:** `POST http://127.0.0.1:8765/api/plan {"text": "..."}` -> `{"atoms": [ids in order], "steps": {"id": "first step text"}}`.
   When Free Hive isn't running, `planLocal()` maps words to atoms.
+  `/api/skills` may also carry `"style": "gentle" | "steady" | "bold"`.
 - **Guide + teach:** the coach leads with one card, "Our next step", for the first plan atom that isn't green, with
   a 30-60 minute step (`FIRST_STEP`), what the tool is in plain words, and a link. Atoms already started get a harder
   "stretch it" step. The plan list shows done / now / later.
@@ -63,6 +64,25 @@ The loop is greet, guide, teach, learn, prod, reward. `plan.js` holds the possib
   that writes a ready-to-paste note for a free AI chat.
 - **Reward:** atoms that turn green burst into sparks with a toast, and the coach keeps a "this week we turned N green" recap.
 - A side road (dashed purple) appears only right after a win, or always for bold people.
+
+## Idea cloud
+
+People think in bursts. The Idea cloud box takes a whole ramble; `splitIdeas()` cuts it into separate ideas, each
+becomes a gold star orbiting the molecule, linked to the tools it needs. When two ideas need the same tools the coach
+offers to combine them. "Make this our path" turns one into the goal; the old goal goes back into the cloud.
+Ideas live in the browser's localStorage only.
+
+## Assisted sign-up (Free Hive does the work, with approval)
+
+| Call | Free Hive does |
+|---|---|
+| `POST /api/install {"atom": id}` | Shows its own approval screen, then installs the free app (winget on Windows). |
+| `POST /api/connect {"atom": id}` | For an account they already have: approval screen ("Connect your Kaggle? Only used to train your model"), then official sign-in where one exists, otherwise one pasted key. Stored in Windows Credential Manager, scoped and short-lived where possible. |
+| `POST /api/disconnect_all` | Revokes/deletes every stored token and key. Also runs on an auto-forget timer. |
+
+The page never sees a password or key, and nothing goes to boblem.com. New accounts are always made by the person
+(terms, email check, CAPTCHA); atoms with an age rule show "Ask a parent to do this part with you". Done is detected
+from `/api/skills` (`installed` / `connected`), and the coach moves on by itself.
 
 ## Check it locally
 

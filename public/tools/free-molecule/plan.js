@@ -18,7 +18,7 @@ const WORDS = [
   [/\b(website|web site|site|webpage|web page|blog|portfolio)\b/, ["vscode", "github", "netlify"]],
   [/\b(app|phone|android|iphone)\b/, ["appinventor"]],
   [/\b(ai|chatbot|chat bot|assistant|bot)\b/, ["ollama", "python", "huggingface"]],
-  [/\b(talk|talking|speak|speech|alexa|siri)\b/, ["whisper", "piper", "ollama"]],
+  [/\b(talk|talks|talking|speak|speaks|speech|voice assistant|alexa|siri)\b/, ["whisper", "piper", "ollama"]],
   [/\b(train|training|machine learning|ml|neural)\b/, ["kagglelearn", "python", "kaggle", "huggingface"]],
   [/\b(image|images|picture|pictures|art|draw|drawing|paint|painting|comic|comics)\b/, ["krita"]],
   [/\b(ai art|generate|generated)\b/, ["comfyui"]],
@@ -38,7 +38,7 @@ const WORDS = [
   [/\b(math|algebra|geometry)\b/, ["khan", "desmos"]],
   [/\b(physics|chemistry)\b/, ["phet"]],
   [/\b(server|always on|24\/7|host)\b/, ["oracle", "python"]],
-  [/\b(sell|business|money|earn)\b/, ["itch", "score"]],
+  [/\b(sell|selling|business|shop|store|money|earn)\b/, ["itch", "score"]],
   [/\b(book|books|read|reading|story|stories|write|writing)\b/, ["libby", "gdocs"]],
   [/\b(notes|study|homework|school)\b/, ["notebooklm", "obsidian"]],
   [/\b(radio|ham)\b/, ["hamradio"]],
@@ -161,3 +161,31 @@ export function pickDreams(levels, n = 4) {
   const top = ranked.slice(0, n - 1), wild = ranked.slice(n - 1).sort((a, b) => a.fit - b.fit)[0];
   return wild ? [...top, { ...wild, wild: true }] : top;
 }
+
+// Streams of thought: split a ramble into separate ideas.
+export function splitIdeas(text) {
+  return text
+    .replace(/\b(and also|also|plus|oh and|and then|what if|maybe|or maybe|another idea|another one)\b/gi, "\n")
+    .split(/[\n;•]+|(?<=[.!?])\s+/)
+    .map(t => t.replace(/^[\s,\-–—:]+|[\s,.!?]+$/g, "").replace(/^(and|or|but|so|i want to|i wanna|i'd like to|we could)\s+/i, ""))
+    .filter(t => t.split(/\s+/).length >= 2 || t.length >= 6);
+}
+// Two ideas fit together when they need the same tools.
+export function overlap(a, b) {
+  const A = new Set(a), shared = b.filter(x => A.has(x));
+  const j = shared.length / new Set([...a, ...b]).size;
+  return { shared, j };
+}
+
+// Assisted sign-up. Free Hive does the work on the person's own computer, always behind its own approval screen:
+// installs free software (winget on Windows), and connects accounts the person already has (official sign-in
+// where it exists, otherwise one pasted key, kept in Windows Credential Manager and wiped when they're done).
+// The page never sees a password or key. New accounts are always made by the person, with a parent if needed.
+export const ACCOUNT = new Set(["claude", "chatgpt", "gemini", "aistudio", "notebooklm", "mscopilot", "lechat", "perplexity",
+  "copilot", "huggingface", "colab", "kaggle", "lightning", "codespaces", "oracle", "cfworkers", "hfspaces", "ghactions",
+  "github", "ghpages", "netlify", "cfpages", "vercel", "itch", "figma", "canva", "tinkercad", "onshape", "fusion", "wokwi",
+  "nasa", "census", "osm", "codeorg", "freecodecamp", "exercism", "kagglelearn", "edx", "coursera", "ghstudent", "libby",
+  "hoopla", "kanopy", "linkedinlearning", "discord", "gdocs", "roblox", "unity", "unreal", "scratch", "khan"]);
+export const INSTALL = new Set(["blender", "godot", "unity", "unreal", "vscode", "python", "git", "thonny", "krita", "gimp",
+  "inkscape", "audacity", "obs", "resolve", "kdenlive", "lmms", "musescore", "ollama", "lmstudio", "jan", "comfyui", "arduino",
+  "freecad", "kicad", "cura", "qgis", "stellarium", "obsidian", "libreoffice", "fusion", "magicavoxel", "roblox"]);

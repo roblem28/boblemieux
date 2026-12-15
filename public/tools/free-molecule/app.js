@@ -2,11 +2,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { NUCLEUS, NUCLEUS_BONDS, GROUPS, ATOMS, BONDS, MISSIONS, DEMO_SKILLS } from "./data.js";
-import { planLocal, FIRST_STEP, DREAMS, pickDreams } from "./plan.js";
+import { planLocal, FIRST_STEP, DREAMS, pickDreams, splitIdeas, overlap, ACCOUNT, INSTALL } from "./plan.js";
 
 const HIVE_URL = "http://127.0.0.1:8765/api/skills"; // free hive starter app, on the user's own computer
 const HIVE_PLAN = "http://127.0.0.1:8765/api/plan";  // POST {text} -> {atoms:[ids], steps:{id:text}}
 const GOLD = "#ffd866";
+const HIVE = "http://127.0.0.1:8765";
 const STUCK_DAYS = 3;
 const POLL_MS = 20000;
 const HIVE_PAGE = null; // set to the Free Hive starter kit download page once it is published
@@ -181,7 +182,8 @@ function apply(s, src, quiet) {
     greens.forEach(celebrate);
   }
   const pill = document.getElementById("source");
-  pill.textContent = src === "live" ? "● live from your free hive" : "demo profile (free hive not running)";
+  const nConn = Object.values(s.tools || {}).filter(x => x.connected).length;
+  pill.innerHTML = src === "live" ? `● live from your free hive${nConn ? ` · ${nConn} connected · <button class="link hive-act" data-act="disconnect_all" data-id="">Disconnect everything</button>` : ""}` : "demo profile (free hive not running)";
   pill.className = "pill" + (src === "live" ? " live" : "");
 }
 
@@ -284,6 +286,33 @@ function startDream(d) {
   saveGoal(); coach([]); computeFocus(); paint();
   if (current) { flyTo = pos[current].clone(); controls.autoRotate = false; }
 }
+
+// Assisted sign-up: get the tool for us with as little fuss as possible, never touching their passwords.
+function setupBlock(a) {
+  const t = skills.tools?.[a.id] || {}, live = source === "live";
+  const needParent = a.age && /13|18/.test(a.age);
+  const parent = needParent ? `<div class="parent">Grown-up step: ${esc(a.age)}. Ask a parent to do this part with you.</div>` : "";
+  const parts = [];
+  if (INSTALL.has(a.id) && !t.installed) parts.push(live
+    ? `<button class="primary hive-act" data-act="install" data-id="${a.id}">Install ${esc(a.name)} for us</button>`
+    : `<a class="go" href="${a.url}" target="_blank" rel="noopener">Download ${esc(a.name)} ↗</a>`);
+  if (ACCOUNT.has(a.id) && !t.connected) {
+    parts.push(`<a class="go" href="${a.url}" target="_blank" rel="noopener">${INSTALL.has(a.id) ? "Make your free account" : `Sign up for ${esc(a.name)}`} ↗</a>`);
+    if (live) parts.push(`<button class="hive-act" data-act="connect" data-id="${a.id}">I already have one: connect it</button>`);
+  }
+  if (!parts.length) parts.push(`<a class="go" href="${a.url}" target="_blank" rel="noopener">Open ${esc(a.name)} ↗</a>`);
+  const note = ACCOUNT.has(a.id) && !t.connected
+    ? `<div class="why">${live ? "When it's connected I'll see it here and we move on." : "Come back when you're signed up. With Free Hive running I'll notice by myself."}</div>` : "";
+  return `${parent}<div class="setup">${parts.join(" ")}</div>${note}`;
+}
+async function hiveAct(act, id) {
+  try {
+    const r = await fetch(`${HIVE}/api/${act}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ atom: id }) });
+    toast(r.ok ? (act === "install" ? "Free Hive is asking you to approve the install." : act === "connect" ? "Approve the connection in Free Hive." : "Everything disconnected and wiped.")
+      : "Free Hive said no. Check its window.");
+  } catch { toast("Free Hive isn't running."); }
+}
+document.addEventListener("click", e => { const b = e.target.closest(".hive-act"); if (b) { e.stopPropagation(); hiveAct(b.dataset.act, b.dataset.id); } });
 
 // Everyone is different: read the person and set the coach's pace and voice.
 // Free Hive can send skills.style ("gentle" | "steady" | "bold") to override.
@@ -388,7 +417,7 @@ function coach(changes) {
       <div class="now-card" data-to="${current}"><div class="t">${VOICE[readPerson()].tag}</div><b>${esc(stepTxt)}</b>
         <div class="teach"><b>What it is:</b> ${esc(a.what)}</div>
         <div class="why">${esc(a.free)}${a.age ? ` Sign-up: ${esc(a.age)}.` : ""}</div>
-        <a class="go" href="${a.url}" target="_blank" rel="noopener">Open ${esc(a.name)} ↗</a></div>
+        ${setupBlock(a)}</div>
       ${idle >= 4 && !stuck ? `<div class="stuck">It's been ${Math.floor(idle)} days since we last worked on this. Even 10 minutes today keeps us moving.</div>` : ""}
       ${stuck ? `<div class="stuck"><b>We've been on this one ${Math.floor(days)} days.</b> That's normal, and we'll get past it.
         <button id="btnStuck">Copy a help note</button> and paste it into a free AI chat, or ask a mentor.</div>`
@@ -440,6 +469,7 @@ function bondLook() {
   }
   for (const g of gIds) spoke[g].visible = ATOMS.some(a => a.g === g && isShown(a.id));
   for (const id in nBond) nBond[id].visible = isShown(id);
+  for (const o of ideaGroup.children) if (o.userData.to) o.visible = isShown(o.userData.to);
 }
 function atomColor(id) { return mode === "know" ? LEVEL[levels[id] ?? 0].color : GROUPS[byId[id].g].color; }
 function paint() {
@@ -606,6 +636,74 @@ function stepBursts() {
   }
 }
 
+// ---------- idea cloud: catch every thought, split it, spot the ones that fit together ----------
+let ideas = [];
+try { ideas = JSON.parse(localStorage.getItem("freeMolecule.ideas") || "[]"); } catch {}
+const ideaGroup = new THREE.Group(); scene.add(ideaGroup);
+const ideaLabEl = {};
+function saveIdeas() { try { localStorage.setItem("freeMolecule.ideas", JSON.stringify(ideas)); } catch {} }
+function catchIdeas(text) {
+  const parts = splitIdeas(text);
+  let n = 0;
+  for (const t of parts) {
+    if (ideas.some(i => i.text.toLowerCase() === t.toLowerCase())) continue;
+    ideas.push({ id: "i" + Date.now().toString(36) + n, text: t, atoms: planLocal(t).atoms }); n++;
+  }
+  saveIdeas(); renderIdeas();
+  toast(n ? `Caught ${n} ${n === 1 ? "idea" : "ideas"}. Nothing gets lost.` : "Already have those.");
+}
+function ideaPos(idea, k) {
+  const c = new THREE.Vector3();
+  if (idea.atoms.length) { idea.atoms.forEach(id => c.add(pos[id])); c.divideScalar(idea.atoms.length); }
+  else c.copy(fib(Math.max(ideas.length, 1), 1, k));
+  return c.normalize().multiplyScalar(44 + (k % 3) * 3).add(new THREE.Vector3(0, (k % 2 ? 1 : -1) * 2, 0));
+}
+function renderIdeas() {
+  ideaGroup.clear();
+  for (const id in ideaLabEl) { ideaLabEl[id].remove(); delete ideaLabEl[id]; }
+  const lineMat = new THREE.MeshBasicMaterial({ color: "#ffd866", transparent: true, opacity: 0.18 });
+  ideas.forEach((idea, k) => {
+    const p = ideaPos(idea, k); pos["idea:" + idea.id] = p;
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), new THREE.MeshStandardMaterial({ color: "#fff3c4", emissive: "#ffd866", emissiveIntensity: 0.6 }));
+    m.position.copy(p); m.userData.idea = idea.id; m.userData.spinIdea = true; ideaGroup.add(m);
+    for (const a of idea.atoms) { const l = stick("idea:" + idea.id, a, 0.03, lineMat); l.userData.to = a; l.visible = isShown(a); ideaGroup.add(l); }
+    const el = document.createElement("div"); el.className = "idea-lab"; el.textContent = idea.text.length > 34 ? idea.text.slice(0, 32) + "…" : idea.text;
+    labels.appendChild(el); ideaLabEl[idea.id] = el;
+  });
+  // the coach's side
+  const body = document.getElementById("ideaBody");
+  if (!ideas.length) { body.innerHTML = `<p class="sub">Every idea becomes a star around your map, linked to the tools it needs.</p>`; return; }
+  const pairs = [];
+  for (let i = 0; i < ideas.length; i++) for (let j = i + 1; j < ideas.length; j++) {
+    const o = overlap(ideas[i].atoms, ideas[j].atoms);
+    if (o.shared.length >= 2 || (o.shared.length >= 1 && o.j >= 0.34)) pairs.push([i, j, o.shared]);
+  }
+  body.innerHTML = (pairs.length ? pairs.slice(0, 2).map(([i, j, sh]) => `<div class="combine">
+      <b>These two fit together:</b> "${esc(ideas[i].text)}" + "${esc(ideas[j].text)}". Both need ${sh.map(x => esc(byId[x].name)).join(", ")}.
+      <button class="primary merge" data-i="${ideas[i].id}" data-j="${ideas[j].id}">Combine them</button></div>`).join("") : "") +
+    `<ul class="idealist">${ideas.map(i => `<li><span class="star">✦</span> <b>${esc(i.text)}</b>
+      <div class="chips">${i.atoms.length ? i.atoms.map(a => `<span class="chip" style="border-color:${LEVEL[levels[a] ?? 0].color}">${esc(byId[a].name)}</span>`).join("") : `<span class="sub">I'll find the tools for this one as we go.</span>`}</div>
+      <button class="link use" data-id="${i.id}">Make this our path</button> <button class="link drop" data-id="${i.id}">let it go</button></li>`).join("")}</ul>`;
+  body.querySelectorAll(".merge").forEach(b => b.onclick = () => {
+    const A = ideas.find(x => x.id === b.dataset.i), B = ideas.find(x => x.id === b.dataset.j);
+    const text = `${A.text} + ${B.text}`;
+    ideas = ideas.filter(x => x !== A && x !== B);
+    ideas.push({ id: "i" + Date.now().toString(36), text, atoms: planLocal(A.text + " " + B.text).atoms.length ? [...new Set([...planLocal(A.text + " " + B.text).atoms])] : [...new Set([...A.atoms, ...B.atoms])] });
+    saveIdeas(); renderIdeas(); toast("Combined into one bigger idea.");
+  });
+  body.querySelectorAll(".use").forEach(b => b.onclick = () => {
+    const idea = ideas.find(x => x.id === b.dataset.id);
+    if (goal && goal.atoms?.length && goal.text !== idea.text && !ideas.some(x => x.text === goal.text))
+      ideas.push({ id: "i" + Date.now().toString(36), text: goal.text, atoms: goal.atoms }); // the old goal waits in the cloud
+    ideas = ideas.filter(x => x !== idea); saveIdeas();
+    stopPreview(); makePlan(idea.text); renderIdeas();
+  });
+  body.querySelectorAll(".drop").forEach(b => b.onclick = () => { ideas = ideas.filter(x => x.id !== b.dataset.id); saveIdeas(); renderIdeas(); });
+}
+document.getElementById("ideaForm").onsubmit = e => {
+  e.preventDefault(); const t = document.getElementById("ideaText"); if (t.value.trim()) { catchIdeas(t.value); t.value = ""; }
+};
+
 // ---------- demo month ----------
 const DEMO_STEPS = [
   s => { Object.assign(s.tools.audacity, { uses: 10, last_used: "2026-12-15T18:00:00Z", last_event: "recorded your dog's bark and two more sound effects" }); },
@@ -632,6 +730,7 @@ function frame() {
   controls.update();
   for (const o of lit.children) if (o.userData.spin) o.quaternion.copy(camera.quaternion);
   stepBursts();
+  for (const o of ideaGroup.children) if (o.userData.spinIdea) o.rotation.y += 0.01;
   renderer.render(scene, camera);
   const w = stage.clientWidth, h = stage.clientHeight;
   const onPath = new Set([...(coachPaths.usual || []), ...(coachPaths.road || []), ...(goal?.atoms || []), ...(!goal && showDreams[previewI] ? showDreams[previewI].atoms : [])]);
@@ -651,6 +750,7 @@ function frame() {
     if (!ATOMS.some(a => a.g === g && isShown(a.id))) { el.style.display = "none"; continue; }
     cand.push([view === "focus" ? 5 : 3, el, clusterLabelPos[g], 0]);
   }
+  for (const idea of ideas) if (ideaLabEl[idea.id]) cand.push([6, ideaLabEl[idea.id], pos["idea:" + idea.id], 1.4]);
   cand.sort((a, b) => a[0] - b[0]);
   const placed = [];
   for (const [, el, p, dy] of cand) {
@@ -680,6 +780,7 @@ function frame() {
     apply(structuredClone(DEMO_SKILLS), "demo", true);
     if (current) flyTo = pos[current].clone();
   }
+  renderIdeas();
   const sel = params.get("tool"); if (sel && byId[sel]) select(sel, true);
   window.__mol = { levels: () => levels, coachPaths: () => coachPaths, select, ATOMS, BONDS };
   frame();

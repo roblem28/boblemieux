@@ -125,3 +125,18 @@ details.card[open] summary { margin-bottom:6px; }
   h3.hero { font-size:18px; }
 }
 .now-card .teach b { display:inline; font-size:13px; margin:0; }
+#ideas textarea { width:100%; resize:vertical; font:inherit; color:var(--fg); background:#1b2330; border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+#ideaForm { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+.idealist { list-style:none; padding:0; margin:8px 0 0; }
+.idealist li { border-top:1px solid #1b2330; padding:6px 0; font-size:13px; }
+.idealist .star { color:#ffd866; }
+.chips { display:flex; flex-wrap:wrap; gap:4px; margin:4px 0; }
+.chip { border:1px solid; border-radius:10px; padding:0 7px; font-size:11px; }
+.combine { border:1px solid #ffd866; border-radius:8px; padding:7px 9px; margin:8px 0; font-size:13px; }
+.combine button { margin-top:6px; display:block; }
+.idea-lab { position:absolute; left:0; top:0; color:#ffd866; font-size:11px; font-style:italic; white-space:nowrap; pointer-events:none; text-shadow:0 0 4px #000; }
+.setup { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; align-items:center; }
+.setup a.go { margin-top:0; }
+.parent { margin-top:6px; font-size:12px; color:#ffa198; }
+.pill button.link { font-size:11px; }
+.pill { pointer-events:auto; }
