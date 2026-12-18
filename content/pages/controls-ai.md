@@ -126,39 +126,6 @@ sections:
   showDescription: true
   showReadMoreLink: true
   showDate: false
-  title: On the job
-  projects:
-  - content/pages/projects/turnover-readiness.md
-  - content/pages/projects/controls-automation.md
-  - content/pages/projects/schedule-cost-insight.md
-  styles:
-    self:
-      height: auto
-      width: wide
-      padding:
-      - pt-8
-      - pb-12
-      - pl-4
-      - pr-4
-      textAlign: left
-- type: DividerSection
-  styles:
-    self:
-      width: wide
-      padding:
-      - pt-8
-      - pb-8
-      - pl-4
-      - pr-4
-      borderWidth: 1
-      borderStyle: solid
-- type: FeaturedProjectsSection
-  colors: colors-f
-  variant: variant-b
-  showFeaturedImage: true
-  showDescription: true
-  showReadMoreLink: true
-  showDate: false
   title: Local AI
   projects:
   - content/pages/projects/marley1.md
