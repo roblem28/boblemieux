@@ -205,5 +205,13 @@
   status = 301
   force = true
 
+# 2026-12-25: nav slot "Writing" became "The Wire". /blog/ now lands on the Wire; posts under /blog/<slug>/ still resolve.
+# 302 (not 301) so it can be undone without fighting browser caches.
+[[redirects]]
+  from = "/blog"
+  to = "/wire/"
+  status = 302
+  force = true
+
 [[plugins]]
   package = "@netlify/plugin-nextjs"

@@ -32,8 +32,8 @@
             },
             {
                 "type": "Link",
-                "label": "Writing",
-                "url": "/blog/"
+                "label": "The Wire",
+                "url": "/wire/"
             }
         ],
         "socialLinks": [
@@ -82,8 +82,8 @@
             },
             {
                 "type": "Link",
-                "label": "Writing",
-                "url": "/blog/",
+                "label": "The Wire",
+                "url": "/wire/",
                 "altText": ""
             },
             {
