@@ -39,7 +39,7 @@ body {
   -webkit-user-select: none; user-select: none;
   touch-action: manipulation;
 }
-#show { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--ink); }
+#show { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--ink); object-fit: cover; }
 body.hidden-ui #show { cursor: none; }
 .hide[hidden] { display: none; }
 
@@ -1487,11 +1487,17 @@ body.hidden-ui.hint .wake { opacity: 1; }
 
   // Phones draw at up to 1280 across; a computer with a mouse gets up to 1920 so a big screen stays sharp. Either drops if it can't keep up.
   var capPx = (window.matchMedia && matchMedia('(pointer: fine)').matches) ? 1920 : 1280, fpsN = 0, fpsT = 0, fpsBad = false;
+  // While the iPhone's full-screen video is up, draw in the shape of the phone's whole screen, not Safari's visible area.
+  // Sideways, Safari's area is a thin strip (the address bar eats the height), and the video player and screen mirroring
+  // shrink that strip again, which left a ribbon on the TV. fsShape is long side / short side of the screen; 0 = follow the page.
+  var fsShape = 0;
   function resize() {
     var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (fsShape) { w = capPx; h = capPx / fsShape; }
     var dpr = window.devicePixelRatio || 1;
-    var scale = Math.min(dpr, capPx / Math.max(w, h, 1));   // cap the long side: plenty for a mirrored TV, easy on the phone
+    var scale = fsShape ? 1 : Math.min(dpr, capPx / Math.max(w, h, 1));   // cap the long side: plenty for a mirrored TV, easy on the phone
     var cw = Math.max(2, Math.round(w * scale)), ch = Math.max(2, Math.round(h * scale));
+    if (fsShape) ch += ch & 1;                                            // video encoders want even sizes
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; if (glOK) gl.viewport(0, 0, cw, ch); }
   }
   window.addEventListener('resize', resize);
@@ -1846,7 +1852,14 @@ body.hidden-ui.hint .wake { opacity: 1; }
     window.__bloop.fullscreen = fsOn();
     if (fsOn()) showUI(false);
   }
+  function fsScreenShape() {
+    // sideways only: upright, keep drawing the page as before. iPhones report screen size the upright way, so take long/short.
+    var sw = (window.screen && screen.width) || 0, sh = (window.screen && screen.height) || 0;
+    if (!sw || !sh || window.innerWidth <= window.innerHeight) return 0;
+    return Math.max(sw, sh) / Math.min(sw, sh);
+  }
   function fsVideoGo() {
+    fsShape = fsScreenShape(); resize();
     if (!fsVid) {
       fsVid = document.createElement('video');
       fsVid.muted = true; fsVid.setAttribute('playsinline', ''); fsVid.setAttribute('aria-hidden', 'true');
@@ -1854,12 +1867,13 @@ body.hidden-ui.hint .wake { opacity: 1; }
       document.body.appendChild(fsVid);
       fsVid.srcObject = canvas.captureStream(30);
       fsVid.addEventListener('webkitbeginfullscreen', function () { fsVidOn = true; fsSync(); });
-      fsVid.addEventListener('webkitendfullscreen', function () { fsVidOn = false; fsVid.pause(); fsSync(); });
+      fsVid.addEventListener('webkitendfullscreen', function () { fsVidOn = false; fsVid.pause(); fsShape = 0; resize(); fsSync(); });
       window.__bloop.fsVideo = fsVid;
     }
     var p = fsVid.play(); if (p && p.catch) p.catch(function () {});
     var enter = function () { try { var r = fsVidEnter.call(fsVid); if (r && r.catch) r.catch(function () {}); return true; } catch (e) { return false; } };
     if (enter()) return;
+    setTimeout(function () { if (!fsVidOn && fsShape) { fsShape = 0; resize(); } }, 8000);   // never got there: back to the page's shape
     // the video was not ready on the first tap: go as soon as it is, and if the phone refuses by then, a second tap will work
     problem = 'Getting full screen ready. If nothing happens, tap Full screen once more.'; refreshStatus();
     fsVid.addEventListener('loadedmetadata', function once() { fsVid.removeEventListener('loadedmetadata', once); if (enter()) { problem = ''; refreshStatus(); } });
